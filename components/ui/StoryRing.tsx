@@ -1,0 +1,212 @@
+import React from 'react';
+import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
+import { getProfileImageStyle, getStoryRingStyle } from '../../utils/profileImageUtils';
+import { activeTheme } from '../../constants/themes';
+import { hasActiveStory, User } from '../../constants/mockData';
+import { getAllStoryCreators } from '../../constants/mockStoryData';
+
+// Define types locally
+type StoryRingStatus = 'none' | 'unseen' | 'partial' | 'seen';
+
+interface StoryRingProps {
+  user: User;
+  size?: number;
+  showUsername?: boolean;
+  onPress?: () => void;
+}
+
+// Function to get story status based on actual story data
+const getStoryStatus = (userId: string): StoryRingStatus => {
+  try {
+    // Check if user has active stories
+    if (hasActiveStory(userId)) {
+      // Get story creators to check story status
+      const storyCreators = getAllStoryCreators();
+      const userStories = storyCreators.find(creator => creator.id === userId);
+      
+      if (userStories && userStories.stories.length > 0) {
+        // Check if any stories are unseen
+        const hasUnseenStories = userStories.stories.some(story => !story.seen);
+        const hasSeenStories = userStories.stories.some(story => story.seen);
+        
+        if (hasUnseenStories) {
+          return hasSeenStories ? 'partial' : 'unseen';
+        } else {
+          return 'seen';
+        }
+      }
+    }
+    return 'none';
+  } catch (error) {
+    console.error('Error getting story status:', error);
+    return 'none';
+  }
+};
+
+const StoryRing: React.FC<StoryRingProps> = ({ 
+  user, 
+  size = 50, 
+  showUsername = false, 
+  onPress 
+}) => {
+  const storyStatus = getStoryStatus(user.id);
+  const imageStyle = getProfileImageStyle(user, size);
+  const ringStyle = getStoryRingStyle(user, size, storyStatus === 'unseen');
+  
+  const getRingColors = () => {
+    switch (storyStatus) {
+      case 'unseen':
+        return ['#947CC4', '#E6E6FA'] as const; // Lavender gradient: purple → lavender
+      case 'partial':
+        return ['#947CC4', '#E6E6FA'] as const; // Same as unseen
+      case 'seen':
+        return ['rgba(142, 142, 142, 0.25)', 'rgba(142, 142, 142, 0.25)'] as const; // Light gray with transparency for seen stories
+      case 'none':
+      default:
+        return ['transparent', 'transparent'] as const; // No ring for users without stories
+    }
+  };
+
+  const renderContent = () => (
+    <View style={[styles.container, { width: ringStyle.width, height: ringStyle.height }]}>
+      {storyStatus !== 'none' ? (
+        <LinearGradient
+          colors={getRingColors()}
+          style={[
+            styles.storyRing,
+            { 
+              width: ringStyle.width, 
+              height: ringStyle.height,
+              borderRadius: ringStyle.borderRadius 
+            }
+          ]}
+          start={{ x: 0.90, y: 0.25 }}
+          end={{ x: 0.10, y: 0.75 }}
+          locations={storyStatus === 'unseen' || storyStatus === 'partial' ? [0, 1] : undefined}
+        >
+          {/* Instagram-style transparent padding ring */}
+          <View style={[
+            styles.paddingRing,
+            { 
+              width: ringStyle.width - 6, 
+              height: ringStyle.height - 6,
+              borderRadius: ringStyle.borderRadius - 3 
+            }
+          ]}>
+            <View style={[
+              styles.imageContainer,
+              { 
+                width: ringStyle.width - 12, 
+                height: ringStyle.height - 12,
+                borderRadius: imageStyle.borderRadius 
+              }
+            ]}>
+              <Image
+                source={{ uri: user.avatar }}
+                style={[
+                  styles.avatar,
+                  { 
+                    width: ringStyle.width - 12, 
+                    height: ringStyle.height - 12,
+                    borderRadius: imageStyle.borderRadius 
+                  }
+                ]}
+                contentFit="cover"
+                transition={300}
+              />
+            </View>
+          </View>
+        </LinearGradient>
+      ) : (
+        <View style={[
+          styles.imageContainer,
+          { 
+            width: size, 
+            height: size,
+            borderRadius: imageStyle.borderRadius 
+          }
+        ]}>
+          <Image
+            source={{ uri: user.avatar }}
+            style={[
+              styles.avatar,
+              { 
+                width: size, 
+                height: size,
+                borderRadius: imageStyle.borderRadius 
+              }
+            ]}
+            contentFit="cover"
+            transition={300}
+          />
+        </View>
+      )}
+    </View>
+  );
+
+  if (onPress) {
+    return (
+      <TouchableOpacity onPress={onPress} style={styles.touchable}>
+        {renderContent()}
+        {showUsername && (
+          <Text style={styles.username} numberOfLines={1}>
+            {user.username}
+          </Text>
+        )}
+      </TouchableOpacity>
+    );
+  }
+
+  return (
+    <View style={styles.wrapper}>
+      {renderContent()}
+      {showUsername && (
+        <Text style={styles.username} numberOfLines={1}>
+          {user.username}
+        </Text>
+      )}
+    </View>
+  );
+};
+
+const styles = StyleSheet.create({
+  container: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  touchable: {
+    alignItems: 'center',
+  },
+  storyRing: {
+    padding: 3, // Instagram-standard 3px ring width (matching StoryBar)
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  paddingRing: {
+    backgroundColor: 'transparent', // Transparent for PostCard context
+    alignItems: 'center',
+    justifyContent: 'center',
+    // No padding here - the spacing comes from the size calculations
+  },
+  imageContainer: {
+    backgroundColor: '#000',
+    overflow: 'hidden',
+  },
+  avatar: {
+    // Styles applied inline based on props
+  },
+  username: {
+    color: 'white',
+    fontWeight: '500',
+    marginTop: 4,
+    textAlign: 'center',
+    maxWidth: 80,
+  },
+  wrapper: {
+    alignItems: 'center',
+  },
+});
+
+export default StoryRing;

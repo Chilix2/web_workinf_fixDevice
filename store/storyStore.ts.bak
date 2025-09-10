@@ -1,0 +1,157 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+export interface StoryUser {
+  id: string;
+  username: string;
+  avatar: string;
+  isVerified?: boolean;
+  isDesigner?: boolean;
+  followerCount?: number;
+}
+
+export interface StorySegment {
+  id: string;
+  mediaUri: string;
+  mediaType: 'image' | 'video';
+  duration?: number;
+  textOverlay?: string;
+}
+
+export interface Story {
+  id: string;
+  user: StoryUser;
+  segments: StorySegment[];
+  timestamp: number;
+  isViewed: boolean;
+  viewCount: number;
+}
+
+interface StoryState {
+  stories: Story[];
+  currentStoryIndex: number;
+  currentSegmentIndex: number;
+  viewedStories: Set<string>;
+  isPlaying: boolean;
+  isPaused: boolean;
+}
+
+interface StoryActions {
+  setStories: (stories: Story[]) => void;
+  setCurrentStoryIndex: (index: number) => void;
+  setCurrentSegmentIndex: (index: number) => void;
+  markStoryAsViewed: (storyId: string) => void;
+  nextSegment: () => void;
+  previousSegment: () => void;
+  nextStory: () => void;
+  previousStory: () => void;
+  setPlaying: (playing: boolean) => void;
+  setPaused: (paused: boolean) => void;
+  reset: () => void;
+}
+
+type StoryStore = StoryState & StoryActions;
+
+export const useStoryStore = create<StoryStore>()(
+  persist(
+    (set, get) => ({
+      // State
+      stories: [],
+      currentStoryIndex: 0,
+      currentSegmentIndex: 0,
+      viewedStories: new Set<string>(),
+      isPlaying: false,
+      isPaused: false,
+
+      // Actions
+      setStories: (stories) => set({ stories }),
+      
+      setCurrentStoryIndex: (index) => set({ 
+        currentStoryIndex: index,
+        currentSegmentIndex: 0
+      }),
+      
+      setCurrentSegmentIndex: (index) => set({ currentSegmentIndex: index }),
+      
+      markStoryAsViewed: (storyId) => set((state) => ({
+        viewedStories: new Set([...state.viewedStories, storyId])
+      })),
+      
+      nextSegment: () => {
+        const { stories, currentStoryIndex, currentSegmentIndex } = get();
+        const currentStory = stories[currentStoryIndex];
+        
+        if (!currentStory) return;
+        
+        if (currentSegmentIndex < currentStory.segments.length - 1) {
+          set({ currentSegmentIndex: currentSegmentIndex + 1 });
+        } else {
+          // Move to next story
+          get().nextStory();
+        }
+      },
+      
+      previousSegment: () => {
+        const { currentSegmentIndex } = get();
+        
+        if (currentSegmentIndex > 0) {
+          set({ currentSegmentIndex: currentSegmentIndex - 1 });
+        } else {
+          // Move to previous story
+          get().previousStory();
+        }
+      },
+      
+      nextStory: () => {
+        const { stories, currentStoryIndex } = get();
+        
+        if (currentStoryIndex < stories.length - 1) {
+          set({ 
+            currentStoryIndex: currentStoryIndex + 1,
+            currentSegmentIndex: 0
+          });
+        }
+      },
+      
+      previousStory: () => {
+        const { stories, currentStoryIndex } = get();
+        
+        if (currentStoryIndex > 0) {
+          const previousStoryIndex = currentStoryIndex - 1;
+          const previousStory = stories[previousStoryIndex];
+          
+          set({ 
+            currentStoryIndex: previousStoryIndex,
+            currentSegmentIndex: previousStory ? previousStory.segments.length - 1 : 0
+          });
+        }
+      },
+      
+      setPlaying: (playing) => set({ isPlaying: playing }),
+      
+      setPaused: (paused) => set({ isPaused: paused }),
+      
+      reset: () => set({
+        currentStoryIndex: 0,
+        currentSegmentIndex: 0,
+        isPlaying: false,
+        isPaused: false
+      })
+    }),
+    {
+      name: 'story-store',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        viewedStories: Array.from(state.viewedStories), // Convert Set to Array for serialization
+      }),
+      onRehydrateStorage: () => (state) => {
+        if (state && Array.isArray(state.viewedStories)) {
+          // Convert Array back to Set after rehydration
+          state.viewedStories = new Set(state.viewedStories);
+        }
+      },
+    }
+  )
+);
+

@@ -1,0 +1,71 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { User } from '@supabase/supabase-js';
+
+interface UserData {
+  fullName: string;
+  username: string;
+  outfitStyle: string;
+  photo: string;
+  gender: string;
+  sizes: Record<string, string>;
+  phoneNumber: string;
+  phoneCountryCode: string;
+  phoneVerified: boolean;
+  password?: string;
+}
+
+interface OnboardingStore {
+  userData: UserData;
+  user: User | null;
+  email: string;
+  setUser: (user: User | null) => void;
+  setUserData: (data: Partial<UserData>) => void;
+  setEmail: (email: string) => void;
+  resetUserData: () => void;
+  clearOnboardingData: () => void;
+  clearUserData: () => void;
+}
+
+const initialState: UserData = {
+  fullName: '',
+  username: '',
+  outfitStyle: '',
+  photo: '',
+  gender: 'Woman',
+  sizes: {},
+  phoneNumber: '',
+  phoneCountryCode: '+44',
+  phoneVerified: false,
+};
+
+export const useOnboardingStore = create<OnboardingStore>()(
+  persist(
+    (set) => ({
+      userData: initialState,
+      user: null,
+      email: '',
+      setUser: (user) => set({ user }),
+      setUserData: (data) =>
+        set((state) => ({
+          userData: {
+            ...state.userData,
+            ...data,
+          },
+        })),
+      setEmail: (email) => set({ email }),
+      resetUserData: () => set({ userData: initialState, user: null, email: '' }),
+      clearOnboardingData: () => set({ userData: initialState }),
+      clearUserData: () => set({ userData: initialState, email: '' }),
+    }),
+    {
+      name: 'onboarding-storage',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        userData: state.userData,
+        email: state.email,
+      }),
+    }
+  )
+);

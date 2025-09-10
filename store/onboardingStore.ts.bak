@@ -1,0 +1,98 @@
+import { create } from 'zustand';
+
+type OnboardingState = {
+  email: string;
+  password: string;
+  name: string;
+  username: string;
+  gender: 'male' | 'female' | 'non-binary' | 'prefer-not-to-say' | '';
+  size: string;
+  region: string;
+  style: string[];
+  avatar: string;
+  themeImage: string;
+  quote: string;
+  currentStep: number;
+  isAuthenticated: boolean;
+  otpVerified: boolean;
+  
+  // Actions
+  setEmail: (email: string) => void;
+  setPassword: (password: string) => void;
+  setName: (name: string) => void;
+  setUsername: (username: string) => void;
+  setGender: (gender: OnboardingState['gender']) => void;
+  setSize: (size: string) => void;
+  setRegion: (region: string) => void;
+  setStyle: (style: string[]) => void;
+  setAvatar: (avatar: string) => void;
+  setThemeImage: (themeImage: string) => void;
+  setQuote: (quote: string) => void;
+  nextStep: () => void;
+  prevStep: () => void;
+  goToStep: (step: number) => void;
+  verifyOtp: () => void;
+  completeOnboarding: () => void;
+  resetOnboarding: () => void;
+  signOut: () => void;
+};
+
+export const useOnboardingStore = create<OnboardingState>((set) => ({
+  email: '',
+  password: '',
+  name: '',
+  username: '',
+  gender: '',
+  size: '',
+  region: '',
+  style: [],
+  avatar: '',
+  themeImage: '',
+  quote: '',
+  currentStep: 0,
+  isAuthenticated: false,
+  otpVerified: false,
+  
+  setEmail: (email) => set({ email }),
+  setPassword: (password) => set({ password }),
+  setName: (name) => set({ name }),
+  setUsername: (username) => set({ username }),
+  setGender: (gender) => set({ gender }),
+  setSize: (size) => set({ size }),
+  setRegion: (region) => set({ region }),
+  setStyle: (style) => set({ style }),
+  setAvatar: (avatar) => set({ avatar }),
+  setThemeImage: (themeImage) => set({ themeImage }),
+  setQuote: (quote) => set({ quote }),
+  
+  nextStep: () => set((state) => ({ currentStep: state.currentStep + 1 })),
+  prevStep: () => set((state) => ({ currentStep: Math.max(0, state.currentStep - 1) })),
+  goToStep: (step) => set({ currentStep: step }),
+  
+  verifyOtp: () => set({ otpVerified: true }),
+  
+  completeOnboarding: () => set({ 
+    isAuthenticated: true,
+    currentStep: 0
+  }),
+  
+  resetOnboarding: () => set({
+    email: '',
+    password: '',
+    name: '',
+    username: '',
+    gender: '',
+    size: '',
+    region: '',
+    style: [],
+    avatar: '',
+    themeImage: '',
+    quote: '',
+    currentStep: 0,
+    otpVerified: false
+  }),
+  
+  signOut: () => set({
+    isAuthenticated: false
+  })
+}));

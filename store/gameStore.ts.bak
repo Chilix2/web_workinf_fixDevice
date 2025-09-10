@@ -1,0 +1,249 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { 
+  GameSession, 
+  DuelMode, 
+  GameState, 
+  ClothingItem, 
+  TriviaQuestion,
+  TRIVIA_SECONDS,
+  BOOST_MULTIPLIER,
+  TOTAL_ROUNDS,
+  CLOTHING_ROUNDS,
+  TRIVIA_ROUNDS
+} from '../types/game';
+
+interface GameStore {
+  // State
+  currentSession: GameSession | null;
+  gameState: GameState;
+  showInstructions: boolean;
+  showTouring: boolean;
+  
+  // Actions
+  startGame: (mode: DuelMode) => void;
+  pauseGame: () => void;
+  resumeGame: () => void;
+  endGame: () => void;
+  resetGame: () => void;
+  
+  // Round Management
+  nextRound: () => void;
+  selectClothing: (clothingId: string) => void;
+  answerTrivia: (answerIndex: number) => void;
+  
+  // Timer Management
+  updateTimer: (timeLeft: number) => void;
+  
+  // Boost Management
+  activateBoost: () => void;
+  deactivateBoost: () => void;
+  
+  // UI State
+  setShowInstructions: (show: boolean) => void;
+  setShowTouring: (show: boolean) => void;
+  
+  // Persistence
+  loadSession: () => Promise<void>;
+  saveSession: () => Promise<void>;
+}
+
+const createNewSession = (mode: DuelMode): GameSession => ({
+  id: Date.now().toString(),
+  mode,
+  currentRound: 0,
+  score: 0,
+  selectedClothing: [],
+  triviaAnswers: [],
+  timeLeft: TRIVIA_SECONDS,
+  isTriviaRound: false,
+  boostActive: mode === 'boost',
+  boostUntil: mode === 'boost' ? new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) : undefined,
+});
+
+export const useGameStore = create<GameStore>()(
+  persist(
+    (set, get) => ({
+      // Initial State
+      currentSession: null,
+      gameState: 'intro',
+      showInstructions: false,
+      showTouring: false,
+
+      // Game Actions
+      startGame: (mode: DuelMode) => {
+        const session = createNewSession(mode);
+        set({
+          currentSession: session,
+          gameState: 'playing',
+          showInstructions: false,
+        });
+        get().saveSession();
+      },
+
+      pauseGame: () => {
+        set({ gameState: 'paused' });
+        get().saveSession();
+      },
+
+      resumeGame: () => {
+        set({ gameState: 'playing' });
+        get().saveSession();
+      },
+
+      endGame: () => {
+        set({ 
+          gameState: 'complete',
+          showInstructions: false,
+        });
+        get().saveSession();
+      },
+
+      resetGame: () => {
+        set({
+          currentSession: null,
+          gameState: 'intro',
+          showInstructions: false,
+          showTouring: false,
+        });
+        get().saveSession();
+      },
+
+      // Round Management
+      nextRound: () => {
+        const { currentSession } = get();
+        if (!currentSession) return;
+
+        const newRound = currentSession.currentRound + 1;
+        const isTriviaRound = newRound >= CLOTHING_ROUNDS;
+
+        set({
+          currentSession: {
+            ...currentSession,
+            currentRound: newRound,
+            isTriviaRound,
+            timeLeft: isTriviaRound ? TRIVIA_SECONDS : 0,
+          },
+        });
+        get().saveSession();
+      },
+
+      selectClothing: (clothingId: string) => {
+        const { currentSession } = get();
+        if (!currentSession || currentSession.isTriviaRound) return;
+
+        const updatedSession = {
+          ...currentSession,
+          selectedClothing: [...currentSession.selectedClothing, clothingId],
+        };
+
+        set({ currentSession: updatedSession });
+        get().saveSession();
+        get().nextRound();
+      },
+
+      answerTrivia: (answerIndex: number) => {
+        const { currentSession } = get();
+        if (!currentSession || !currentSession.isTriviaRound) return;
+
+        const isCorrect = answerIndex === 0; // Simplified for demo
+        const pointsEarned = isCorrect ? (currentSession.boostActive ? BOOST_MULTIPLIER : 1) : 0;
+
+        const updatedSession = {
+          ...currentSession,
+          score: currentSession.score + pointsEarned,
+          triviaAnswers: [...currentSession.triviaAnswers, answerIndex],
+        };
+
+        set({ currentSession: updatedSession });
+        get().saveSession();
+        get().nextRound();
+      },
+
+      // Timer Management
+      updateTimer: (timeLeft: number) => {
+        const { currentSession } = get();
+        if (!currentSession) return;
+
+        set({
+          currentSession: {
+            ...currentSession,
+            timeLeft,
+          },
+        });
+        get().saveSession();
+      },
+
+      // Boost Management
+      activateBoost: () => {
+        const { currentSession } = get();
+        if (!currentSession) return;
+
+        set({
+          currentSession: {
+            ...currentSession,
+            boostActive: true,
+            boostUntil: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          },
+        });
+        get().saveSession();
+      },
+
+      deactivateBoost: () => {
+        const { currentSession } = get();
+        if (!currentSession) return;
+
+        set({
+          currentSession: {
+            ...currentSession,
+            boostActive: false,
+            boostUntil: undefined,
+          },
+        });
+        get().saveSession();
+      },
+
+      // UI State
+      setShowInstructions: (show: boolean) => {
+        set({ showInstructions: show });
+      },
+
+      setShowTouring: (show: boolean) => {
+        set({ showTouring: show });
+      },
+
+      // Persistence
+      loadSession: async () => {
+        try {
+          const sessionData = await AsyncStorage.getItem('gameSession');
+          if (sessionData) {
+            const session = JSON.parse(sessionData);
+            set({ currentSession: session });
+          }
+        } catch (error) {
+          console.log('Error loading game session:', error);
+        }
+      },
+
+      saveSession: async () => {
+        try {
+          const { currentSession } = get();
+          if (currentSession) {
+            await AsyncStorage.setItem('gameSession', JSON.stringify(currentSession));
+          }
+        } catch (error) {
+          console.log('Error saving game session:', error);
+        }
+      },
+    }),
+    {
+      name: 'game-storage',
+      storage: createJSONStorage(() => AsyncStorage),
+      partialize: (state) => ({
+        currentSession: state.currentSession,
+        gameState: state.gameState,
+      }),
+    }
+  )
+);

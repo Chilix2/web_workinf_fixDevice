@@ -61,11 +61,7 @@ export default function HomePage() {
       try {
         setLoading(true);
         const postsData = await getPosts();
-        const filteredPosts = postsData.filter(post => !post.isStory).map(post => ({
-          ...post,
-          isLiked: false,
-          isDisliked: false,
-        }));
+        const filteredPosts = postsData.filter(post => !post.isStory);
         setRegularPosts(filteredPosts);
       } catch (error) {
         console.error('Failed to load posts:', error);
@@ -102,34 +98,6 @@ export default function HomePage() {
     );
   }, []);
 
-  const handleUpvote = useCallback((postId: string) => {
-    setRegularPosts(prevPosts =>
-      prevPosts.map(post =>
-        post.id === postId ? {
-          ...post,
-          isLiked: !post.isLiked,
-          upvotes: post.isLiked ? post.upvotes - 1 : post.upvotes + 1,
-          isDisliked: false,
-          downvotes: post.isDisliked ? post.downvotes - 1 : post.downvotes,
-          isSuperVoted: !post.isLiked && !post.isSuperVoted,
-        } : post
-      )
-    );
-  }, []);
-
-  const handleDownvote = useCallback((postId: string) => {
-    setRegularPosts(prevPosts =>
-      prevPosts.map(post =>
-        post.id === postId ? {
-          ...post,
-          isDisliked: !post.isDisliked,
-          downvotes: post.isDisliked ? post.downvotes - 1 : post.downvotes + 1,
-          isLiked: false,
-          upvotes: post.isLiked ? post.upvotes - 1 : post.upvotes,
-        } : post
-      )
-    );
-  }, []);
 
   const handleComment = useCallback((postId: string) => {
     setSelectedCommentPost(postId);
@@ -166,7 +134,7 @@ export default function HomePage() {
       // Update local state optimistically
       setRegularPosts(prev => prev.map(post => 
         post.id === postId 
-          ? { ...post, isLiked: !post.isLiked, upvotes: post.isLiked ? post.upvotes - 1 : post.upvotes + 1 }
+          ? { ...post, isLiked: !post.isLiked, upvotes: post.isLiked ? post.upvotes - 1 : post.upvotes + 1, isDisliked: false }
           : post
       ));
     } catch (error) {
@@ -180,7 +148,7 @@ export default function HomePage() {
       // Update local state optimistically
       setRegularPosts(prev => prev.map(post => 
         post.id === postId 
-          ? { ...post, isDisliked: !post.isDisliked, downvotes: post.isDisliked ? post.downvotes - 1 : post.downvotes + 1 }
+          ? { ...post, isDisliked: !post.isDisliked, downvotes: post.isDisliked ? post.downvotes - 1 : post.downvotes + 1, isLiked: false }
           : post
       ));
     } catch (error) {

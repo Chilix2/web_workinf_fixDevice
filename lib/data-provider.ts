@@ -35,15 +35,19 @@ export interface Post {
   username: string;
   avatar: string;
   imageUrl: string;
+  caption: string;
   upvotes: number;
   downvotes: number;
-  comments: number;
+  commentCount: number;
   shares: number;
-  isLiked?: boolean;
-  isDisliked?: boolean;
-  timestamp: string;
+  createdAt: string;
+  isMustHave: boolean;
+  isStory: boolean;
+  isLiked: boolean;
+  isDisliked: boolean;
+  isSuperVoted?: boolean;
+  moqStatus?: string;
   tags?: string[];
-  description?: string;
 }
 
 export interface Story {
@@ -59,15 +63,12 @@ export interface Story {
 
 export interface Comment {
   id: string;
-  postId: string;
-  userId: string;
   username: string;
   avatar: string;
-  content: string;
-  timestamp: string;
-  likes: number;
-  isLiked?: boolean;
-  replies?: Comment[];
+  text: string;
+  createdAt: string;
+  upvotes: number;
+  downvotes: number;
 }
 
 export interface CreatePostData {
@@ -83,8 +84,7 @@ export interface CreateStoryData {
 
 export interface CreateCommentData {
   postId: string;
-  content: string;
-  parentId?: string; // For replies
+  text: string;
 }
 
 // ============================================================================
@@ -186,13 +186,17 @@ class MockDataProvider implements IDataProvider {
       username: 'current_user', // In real app, get from auth
       avatar: 'https://example.com/avatar.jpg', // In real app, get from auth
       imageUrl: data.imageUrl,
+      caption: data.description || '',
       upvotes: 0,
       downvotes: 0,
-      comments: 0,
+      commentCount: 0,
       shares: 0,
-      timestamp: new Date().toISOString(),
+      createdAt: new Date().toISOString(),
+      isMustHave: false,
+      isStory: false,
+      isLiked: false,
+      isDisliked: false,
       tags: data.tags,
-      description: data.description,
     };
     
     this.mockPosts.unshift(newPost);
@@ -266,19 +270,19 @@ class MockDataProvider implements IDataProvider {
 
   // Comment operations
   async getCommentsByPost(postId: string): Promise<Comment[]> {
-    return this.mockComments.filter(comment => comment.postId === postId);
+    // For now, return all comments since the existing structure doesn't have postId
+    return this.mockComments;
   }
 
   async createComment(data: CreateCommentData): Promise<Comment> {
     const newComment: Comment = {
       id: `comment_${Date.now()}`,
-      postId: data.postId,
-      userId: 'current_user_id', // In real app, get from auth
       username: 'current_user', // In real app, get from auth
       avatar: 'https://example.com/avatar.jpg', // In real app, get from auth
-      content: data.content,
-      timestamp: new Date().toISOString(),
-      likes: 0,
+      text: data.text,
+      createdAt: new Date().toISOString(),
+      upvotes: 0,
+      downvotes: 0,
     };
     
     this.mockComments.push(newComment);
@@ -288,16 +292,14 @@ class MockDataProvider implements IDataProvider {
   async likeComment(commentId: string): Promise<void> {
     const comment = this.mockComments.find(c => c.id === commentId);
     if (comment) {
-      comment.isLiked = true;
-      comment.likes += 1;
+      comment.upvotes += 1;
     }
   }
 
   async unlikeComment(commentId: string): Promise<void> {
     const comment = this.mockComments.find(c => c.id === commentId);
-    if (comment && comment.isLiked) {
-      comment.isLiked = false;
-      comment.likes -= 1;
+    if (comment && comment.upvotes > 0) {
+      comment.upvotes -= 1;
     }
   }
 }

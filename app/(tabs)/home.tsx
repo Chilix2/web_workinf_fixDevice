@@ -1,5 +1,5 @@
-import React, { useState, useRef, useCallback, useMemo } from 'react';
-import { View, StyleSheet, FlatList, Dimensions, RefreshControl, Animated, PanGestureHandler, State, Platform, TouchableOpacity } from 'react-native';
+import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
+import { View, Text, StyleSheet, FlatList, Dimensions, RefreshControl, Animated, PanGestureHandler, State, Platform, TouchableOpacity } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +10,9 @@ import MiniStoryBar from '../../components/ui/MiniStoryBar';
 import PostCard from '../../components/ui/PostCard';
 import CommentSection from '../../components/ui/CommentSection';
 import ShareActionSheet from '../../components/ui/ShareActionSheet';
-import { posts, getUserById, Post, User, hasActiveStory } from '../../constants/mockData';
+import { getPosts, getUserById as getUser, likePost, dislikePost, followUser, unfollowUser } from '../../lib/data-provider';
+import { Post, User } from '../../lib/data-provider';
+import { hasActiveStory } from '../../constants/mockData';
 import { activeTheme } from '../../constants/themes';
 import { responsiveSizes, screenWidth, screenHeight, isSmallScreen } from '../../utils/screenUtils';
 import { TIKTOK_LAYOUT } from '../../constants/tiktokLayout';
@@ -47,17 +49,33 @@ export default function HomePage() {
   
   const router = useRouter();
   
-  const [regularPosts, setRegularPosts] = useState(() => {
-    const filteredPosts = posts.filter(post => !post.isStory).map(post => ({
-      ...post,
-      isLiked: false,
-      isDisliked: false,
-    }));
-    return filteredPosts;
-  });
+  const [regularPosts, setRegularPosts] = useState<Post[]>([]);
+  const [loading, setLoading] = useState(true);
   
   const flatListRef = useRef<FlatList>(null);
   const insets = useSafeAreaInsets();
+
+  // Load posts from data provider
+  useEffect(() => {
+    const loadPosts = async () => {
+      try {
+        setLoading(true);
+        const postsData = await getPosts();
+        const filteredPosts = postsData.filter(post => !post.isStory).map(post => ({
+          ...post,
+          isLiked: false,
+          isDisliked: false,
+        }));
+        setRegularPosts(filteredPosts);
+      } catch (error) {
+        console.error('Failed to load posts:', error);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    loadPosts();
+  }, []);
 
   const themeStyles = useMemo(() => ({
     container: {
@@ -128,12 +146,50 @@ export default function HomePage() {
     setShowShareModal(true);
   }, []);
 
-  const handleFollow = useCallback((userId: string) => {
-    setFollowingUsers(prev => ({ ...prev, [userId]: !prev[userId] }));
+  const handleFollow = useCallback(async (userId: string) => {
+    try {
+      const isCurrentlyFollowing = followingUsers[userId];
+      if (isCurrentlyFollowing) {
+        await unfollowUser(userId);
+      } else {
+        await followUser(userId);
+      }
+      setFollowingUsers(prev => ({ ...prev, [userId]: !prev[userId] }));
+    } catch (error) {
+      console.error('Failed to follow/unfollow user:', error);
+    }
+  }, [followingUsers]);
+
+  const handleUpvote = useCallback(async (postId: string) => {
+    try {
+      await likePost(postId);
+      // Update local state optimistically
+      setRegularPosts(prev => prev.map(post => 
+        post.id === postId 
+          ? { ...post, isLiked: !post.isLiked, upvotes: post.isLiked ? post.upvotes - 1 : post.upvotes + 1 }
+          : post
+      ));
+    } catch (error) {
+      console.error('Failed to like post:', error);
+    }
   }, []);
 
-  const handleUserPress = useCallback((userId: string) => {
-    const user = getUserById(userId);
+  const handleDownvote = useCallback(async (postId: string) => {
+    try {
+      await dislikePost(postId);
+      // Update local state optimistically
+      setRegularPosts(prev => prev.map(post => 
+        post.id === postId 
+          ? { ...post, isDisliked: !post.isDisliked, downvotes: post.isDisliked ? post.downvotes - 1 : post.downvotes + 1 }
+          : post
+      ));
+    } catch (error) {
+      console.error('Failed to dislike post:', error);
+    }
+  }, []);
+
+  const handleUserPress = useCallback(async (userId: string) => {
+    const user = await getUser(userId);
     if (user) {
       if (user.isDesigner) {
         router.push(`/(creator)/designer/${userId}`);
@@ -364,7 +420,14 @@ export default function HomePage() {
     });
 
   const renderPost = ({ item: post, index }: { item: any, index: number }) => {
-    const user = getUserById(post.userId);
+    // For now, use the user data from the post object (which includes username, avatar)
+    // In a real app, you might want to pre-load user data or use a different approach
+    const user = {
+      id: post.userId,
+      username: post.username,
+      avatar: post.avatar,
+      name: post.username,
+    };
     if (!user) return null;
 
     return (
@@ -448,7 +511,7 @@ export default function HomePage() {
                 router.push(`/(stories)/${usernameOrId}`);
               }}
               onUserPress={(userId) => {
-                const user = getUserById(userId);
+                const user = await getUser(userId);
                 if (user && hasActiveStory(userId)) {
                   router.push(`/(stories)/${userId}`);
                 } else {
@@ -463,6 +526,14 @@ export default function HomePage() {
       </View>
     );
   };
+
+  if (loading) {
+    return (
+      <View style={[styles.container, themeStyles.container, { justifyContent: 'center', alignItems: 'center' }]}>
+        <Text style={{ color: 'white', fontSize: 16 }}>Loading posts...</Text>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, themeStyles.container]}>
@@ -487,7 +558,7 @@ export default function HomePage() {
               router.push(`/(stories)/${usernameOrId}`);
             }}
             onUserPress={(userId) => {
-              const user = getUserById(userId);
+              const user = await getUser(userId);
               if (user && hasActiveStory(userId)) {
                 router.push(`/(stories)/${userId}`);
               } else {

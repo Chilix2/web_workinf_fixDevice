@@ -45,7 +45,7 @@ export const DownvoteIcon: React.FC<{ active?: boolean }> = ({ active = false })
       size={24}
       color={active ? '#5AB0F6' : 'white'}
       fill={active ? '#5AB0F6' : 'none'}
-      style={active && styles.activeIconShadow}
+      strokeWidth={2.5} // Thicker stroke for visibility
     />
   </View>
 );
@@ -56,7 +56,7 @@ export const CommentIcon: React.FC<{ active?: boolean }> = ({ active = false }) 
       size={24}
       color={active ? '#FE2C55' : 'white'}
       fill={active ? '#FE2C55' : 'none'}
-      style={active && styles.activeIconShadow}
+      strokeWidth={2.5} // Thicker stroke for visibility
     />
   </View>
 );
@@ -66,20 +66,9 @@ export const ShareIcon: React.FC<{ active?: boolean }> = ({ active = false }) =>
     <Image
       source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Save%20Icon%20-%20Action%20bar-uLNIGR1cH3vCvaZauDZ6eA9RtbNh8m.svg' }}
       style={[
-        styles.customIcon, 
-        active && styles.activeIconShadow,
+        styles.customIcon,
         active && { tintColor: '#43086D' }
       ]}
-      resizeMode="contain"
-    />
-  </View>
-);
-
-export const SaveIcon: React.FC<{ active?: boolean }> = ({ active = false }) => (
-  <View style={[styles.iconContainer, active && styles.activeIconContainer]}>
-    <Image
-      source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Save%20Icon%20-%20Action%20bar-uLNIGR1cH3vCvaZauDZ6eA9RtbNh8m.svg' }}
-      style={[styles.customIcon, active && styles.activeIconShadow]}
       resizeMode="contain"
     />
   </View>
@@ -93,7 +82,6 @@ export const FollowIcon: React.FC<{ active?: boolean, size?: number, color?: str
       style={[
         styles.followCustomIcon, 
         { width: size, height: size },
-        active && styles.activeFollowIconShadow,
         active && { tintColor: '#FE2C55' },
         { tintColor: color }
       ]}
@@ -113,7 +101,7 @@ interface ActionButtonProps {
 
 export const ActionButton: React.FC<ActionButtonProps> = ({ icon, count, onPress, active, isSuperVote = false }) => (
   <TouchableOpacity style={styles.actionButton} onPress={onPress}>
-    <View style={styles.actionIconContainer}>
+    <View style={[styles.actionIconContainer, active && styles.actionIconContainerActive]}>
       {icon}
     </View>
     <Text style={[styles.actionButtonText, active && styles.actionButtonTextActive, isSuperVote && styles.superVoteText]}>
@@ -243,10 +231,11 @@ const styles = StyleSheet.create({
     transform: [{ rotate: '-25deg' }],
   },
   followIconContainer: {
-    width: 27,
-    height: 26,
+    width: 32, // Match TikTok icon size
+    height: 32,
     justifyContent: 'center',
     alignItems: 'center',
+    marginBottom: 2, // Match other action icons
   },
   followCustomIcon: {
     width: 27,
@@ -254,20 +243,6 @@ const styles = StyleSheet.create({
   },
   activeFollowContainer: {
     transform: [{ scale: 1.01 }], // Minimal scale - approximately 4px increase
-  },
-  activeFollowIconShadow: {
-    shadowColor: '#FE2C55',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 10,
-    elevation: 10,
-  },
-  activeIconShadow: {
-    shadowColor: activeTheme.colors.primary,
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0.8,
-    shadowRadius: 8,
-    elevation: 8,
   },
   actionButton: {
     alignItems: 'center',
@@ -286,11 +261,17 @@ const styles = StyleSheet.create({
   actionButtonText: {
     color: 'white',
     fontSize: 11, // TikTok text size
-    fontWeight: '600',
+    fontWeight: '700', // Bolder for better visibility
     textAlign: 'center',
-    textShadowColor: 'rgba(0, 0, 0, 0.75)',
+    // Multiple text shadows for Instagram-style visibility
+    textShadowColor: 'rgba(0, 0, 0, 0.9)',
     textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 2,
+    textShadowRadius: 3,
+    // Additional styling for visibility
+    letterSpacing: 0.2,
+  },
+  actionIconContainerActive: {
+    backgroundColor: 'rgba(254, 44, 85, 0.1)', // Subtle red background when active
   },
   actionButtonTextActive: {
     color: '#FE2C55',

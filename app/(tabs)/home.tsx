@@ -478,7 +478,7 @@ export default function HomePage() {
                 // Navigate to story viewer using new Instagram-like routes
                 router.push(`/(stories)/${usernameOrId}`);
               }}
-              onUserPress={(userId) => {
+              onUserPress={async (userId) => {
                 const user = await getUser(userId);
                 if (user && hasActiveStory(userId)) {
                   router.push(`/(stories)/${userId}`);
@@ -525,7 +525,7 @@ export default function HomePage() {
               // Navigate to story viewer using new Instagram-like routes
               router.push(`/(stories)/${usernameOrId}`);
             }}
-            onUserPress={(userId) => {
+            onUserPress={async (userId) => {
               const user = await getUser(userId);
               if (user && hasActiveStory(userId)) {
                 router.push(`/(stories)/${userId}`);

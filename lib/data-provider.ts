@@ -63,12 +63,16 @@ export interface Story {
 
 export interface Comment {
   id: string;
-  username: string;
-  avatar: string;
-  text: string;
-  createdAt: string;
-  upvotes: number;
-  downvotes: number;
+  user: {
+    id: string;
+    name: string;
+    avatar: string;
+  };
+  content: string;
+  timestamp: string;
+  likes: number;
+  dislikes: number;
+  replies: Comment[];
 }
 
 export interface CreatePostData {
@@ -84,7 +88,7 @@ export interface CreateStoryData {
 
 export interface CreateCommentData {
   postId: string;
-  text: string;
+  content: string;
 }
 
 // ============================================================================
@@ -239,33 +243,71 @@ class MockDataProvider implements IDataProvider {
 
   // Story operations
   async getStories(): Promise<Story[]> {
-    return this.mockStories;
+    // Convert posts to stories format
+    return this.mockStories.map(story => ({
+      id: story.id,
+      userId: story.userId,
+      username: story.username,
+      avatar: story.avatar,
+      imageUrl: story.imageUrl,
+      timestamp: story.createdAt,
+      isViewed: false,
+      duration: 15000,
+    }));
   }
 
   async getStoriesByUser(userId: string): Promise<Story[]> {
-    return this.mockStories.filter(story => story.userId === userId);
+    const userStories = this.mockStories.filter(story => story.userId === userId);
+    return userStories.map(story => ({
+      id: story.id,
+      userId: story.userId,
+      username: story.username,
+      avatar: story.avatar,
+      imageUrl: story.imageUrl,
+      timestamp: story.createdAt,
+      isViewed: false,
+      duration: 15000,
+    }));
   }
 
   async createStory(data: CreateStoryData): Promise<Story> {
-    const newStory: Story = {
+    const newStoryPost = {
       id: `story_${Date.now()}`,
       userId: 'current_user_id', // In real app, get from auth
       username: 'current_user', // In real app, get from auth
       avatar: 'https://example.com/avatar.jpg', // In real app, get from auth
       imageUrl: data.imageUrl,
-      timestamp: new Date().toISOString(),
-      duration: data.duration || 15000, // 15 seconds default
+      caption: '',
+      upvotes: 0,
+      downvotes: 0,
+      commentCount: 0,
+      shares: 0,
+      createdAt: new Date().toISOString(),
+      isMustHave: false,
+      isStory: true,
+      isLiked: false,
+      isDisliked: false,
+      tags: [],
     };
     
-    this.mockStories.unshift(newStory);
-    return newStory;
+    this.mockStories.unshift(newStoryPost);
+    
+    // Return as Story format
+    return {
+      id: newStoryPost.id,
+      userId: newStoryPost.userId,
+      username: newStoryPost.username,
+      avatar: newStoryPost.avatar,
+      imageUrl: newStoryPost.imageUrl,
+      timestamp: newStoryPost.createdAt,
+      duration: data.duration || 15000,
+    };
   }
 
   async markStoryAsViewed(storyId: string): Promise<void> {
-    const story = this.mockStories.find(s => s.id === storyId);
-    if (story) {
-      story.isViewed = true;
-    }
+    // For mock implementation, we don't need to track viewed status
+    // In real app, this would update a viewed_stories table
+    console.log(`Story ${storyId} marked as viewed`);
   }
 
   // Comment operations
@@ -277,12 +319,16 @@ class MockDataProvider implements IDataProvider {
   async createComment(data: CreateCommentData): Promise<Comment> {
     const newComment: Comment = {
       id: `comment_${Date.now()}`,
-      username: 'current_user', // In real app, get from auth
-      avatar: 'https://example.com/avatar.jpg', // In real app, get from auth
-      text: data.text,
-      createdAt: new Date().toISOString(),
-      upvotes: 0,
-      downvotes: 0,
+      user: {
+        id: 'current_user_id',
+        name: 'current_user',
+        avatar: 'https://example.com/avatar.jpg',
+      },
+      content: data.content,
+      timestamp: new Date().toISOString(),
+      likes: 0,
+      dislikes: 0,
+      replies: [],
     };
     
     this.mockComments.push(newComment);
@@ -292,14 +338,14 @@ class MockDataProvider implements IDataProvider {
   async likeComment(commentId: string): Promise<void> {
     const comment = this.mockComments.find(c => c.id === commentId);
     if (comment) {
-      comment.upvotes += 1;
+      comment.likes += 1;
     }
   }
 
   async unlikeComment(commentId: string): Promise<void> {
     const comment = this.mockComments.find(c => c.id === commentId);
-    if (comment && comment.upvotes > 0) {
-      comment.upvotes -= 1;
+    if (comment && comment.likes > 0) {
+      comment.likes -= 1;
     }
   }
 }

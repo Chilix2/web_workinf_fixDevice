@@ -201,32 +201,45 @@ const PostCard: React.FC<PostCardProps> = ({
               elevation: 100, // For Android
             }
           ]}
+          pointerEvents="box-none" // Allow touches to pass through to child buttons only
         >
           {/* Action Buttons */}
           <ActionButton 
             icon={<UpvoteIcon active={post.isLiked} />}
             count={post.upvotes}
-            onPress={() => onUpvote?.(post.id)}
+            onPress={(e) => {
+              e?.stopPropagation?.(); // Prevent event bubbling
+              onUpvote?.(post.id);
+            }}
             active={post.isLiked}
           />
 
           <ActionButton 
             icon={<DownvoteIcon active={post.isDisliked} />}
             count={post.downvotes}
-            onPress={() => onDownvote?.(post.id)}
+            onPress={(e) => {
+              e?.stopPropagation?.(); // Prevent event bubbling
+              onDownvote?.(post.id);
+            }}
             active={post.isDisliked}
           />
 
           <ActionButton 
             icon={<CommentIcon />}
             count={post.comments}
-            onPress={() => onComment?.(post.id)}
+            onPress={(e) => {
+              e?.stopPropagation?.(); // Prevent event bubbling
+              onComment?.(post.id);
+            }}
           />
 
           <ActionButton 
             icon={<ShareIcon />}
             count={post.shares}
-            onPress={() => onShare?.(post.id)}
+            onPress={(e) => {
+              e?.stopPropagation?.(); // Prevent event bubbling
+              onShare?.(post.id);
+            }}
           />
         </Animated.View>
       )}

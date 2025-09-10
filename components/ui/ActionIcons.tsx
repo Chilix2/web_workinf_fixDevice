@@ -94,13 +94,18 @@ export const FollowIcon: React.FC<{ active?: boolean, size?: number, color?: str
 interface ActionButtonProps {
   icon: React.ReactNode;
   count: string | number;
-  onPress: () => void;
+  onPress: (event?: any) => void;
   active?: boolean;
   isSuperVote?: boolean;
 }
 
 export const ActionButton: React.FC<ActionButtonProps> = ({ icon, count, onPress, active, isSuperVote = false }) => (
-  <TouchableOpacity style={styles.actionButton} onPress={onPress}>
+  <TouchableOpacity 
+    style={styles.actionButton} 
+    onPress={onPress}
+    activeOpacity={0.7}
+    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} // Increase touch area
+  >
     <View style={[styles.actionIconContainer, active && styles.actionIconContainerActive]}>
       {icon}
     </View>

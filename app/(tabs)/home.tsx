@@ -340,6 +340,11 @@ export default function HomePage() {
   // Tap gesture for different behaviors based on view state
   const tapGesture = Gesture.Tap()
     .onStart((event) => {
+      // Only handle tap if not in the action button area (right side in fullscreen)
+      if (viewState === 'fullscreen' && event.x > screenWidth - 80) {
+        // Ignore taps in the action button area (right 80px)
+        return;
+      }
       handleTap(event.x, event.y);
     });
     

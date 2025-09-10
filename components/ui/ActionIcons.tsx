@@ -271,16 +271,26 @@ const styles = StyleSheet.create({
   },
   actionButton: {
     alignItems: 'center',
-    marginVertical: 12,
+    marginVertical: 0, // Remove extra margin for TikTok spacing
+    width: 48, // TikTok button width
+    height: 48, // TikTok button height
+    justifyContent: 'center',
   },
   actionIconContainer: {
-    marginBottom: 4,
+    marginBottom: 2, // Reduced spacing between icon and text
+    width: 32, // TikTok icon size
+    height: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
   actionButtonText: {
     color: 'white',
-    fontSize: 12,
+    fontSize: 11, // TikTok text size
     fontWeight: '600',
     textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.75)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
   },
   actionButtonTextActive: {
     color: '#FE2C55',

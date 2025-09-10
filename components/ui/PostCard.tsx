@@ -194,8 +194,9 @@ const PostCard: React.FC<PostCardProps> = ({
             styles.sideButtons,
             {
               opacity: contentOpacity || 1,
-              right: 16,
-              bottom: insets.bottom + 100,
+              right: 12, // TikTok positioning
+              top: '50%', // Center vertically like TikTok
+              transform: [{ translateY: -120 }], // Adjust to center the button group
               zIndex: 100, // Ensure buttons are above everything
               elevation: 100, // For Android
             }
@@ -226,12 +227,6 @@ const PostCard: React.FC<PostCardProps> = ({
             icon={<ShareIcon />}
             count={post.shares}
             onPress={() => onShare?.(post.id)}
-          />
-
-          <ActionButton 
-            icon={<SaveIcon />}
-            count=""
-            onPress={() => {}}
           />
         </Animated.View>
       )}
@@ -381,7 +376,7 @@ const styles = StyleSheet.create({
   sideButtons: {
     position: 'absolute',
     alignItems: 'center',
-    gap: 16,
+    gap: 20, // TikTok spacing between buttons
     backgroundColor: 'transparent', // Ensure transparent background
     flexDirection: 'column', // Vertical alignment
   },

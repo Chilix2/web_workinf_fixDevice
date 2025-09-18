@@ -1,6 +1,7 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Image } from 'react-native';
+import React, { useState, useRef, useEffect } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Image, Animated, Platform } from 'react-native';
 import { MessageCircle, Bookmark, UserPlus, Home, Search, Users, Plus, Megaphone, Heart, ArrowBigDownDash } from 'lucide-react-native';
+import Svg, { Path } from 'react-native-svg';
 import { activeTheme } from '../../constants/themes';
 
 // Format numbers for display (e.g., 1234 -> 1.2K)
@@ -21,9 +22,9 @@ export const UpvoteIcon: React.FC<{ active?: boolean; isSuperVote?: boolean }> =
       source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/upvote-LgsHILlTYLkORsHkdCLqBcds5uaXrw.svg' }}
       style={[
         styles.upvoteIcon,
-        active && { tintColor: '#FE2C55' },
         active && styles.activeUpvoteGlow
       ]}
+      tintColor={active ? '#FE2C55' : undefined}
       resizeMode="contain"
     />
     {isSuperVote && (
@@ -61,14 +62,32 @@ export const CommentIcon: React.FC<{ active?: boolean }> = ({ active = false }) 
   </View>
 );
 
+
 export const ShareIcon: React.FC<{ active?: boolean }> = ({ active = false }) => (
+  <View style={[styles.iconContainer, active && styles.activeIconContainer]}>
+    <Svg 
+      width="24" 
+      height="24" 
+      viewBox="0 0 24 24" 
+      fill={active ? '#43086D' : 'white'}
+      stroke={active ? '#43086D' : 'white'}
+      strokeWidth="0.75"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <Path d="M17.212 2.237a.75.75 0 0 0-1.423-.474l-.75 2.249a.75.75 0 0 0 1.423.474zm4.568-.017a.75.75 0 0 1 0 1.06l-2.5 2.5a.75.75 0 1 1-1.06-1.06l2.5-2.5a.75.75 0 0 1 1.06 0M9.076 4.318a2.325 2.325 0 0 1 3.795-.577l7.006 7.506a2.325 2.325 0 0 1-.758 3.712l-3.42 1.516a4 4 0 0 1-7.314 3.24l-1.417.628a1.8 1.8 0 0 1-1.964-.336L3.565 18.65a1.8 1.8 0 0 1-.387-2.091zm.682 14.789a2.5 2.5 0 0 0 4.569-2.024zm2.016-14.342a.825.825 0 0 0-1.346.204L4.53 17.21a.3.3 0 0 0 .064.349l1.439 1.356a.3.3 0 0 0 .327.056l12.151-5.383a.825.825 0 0 0 .27-1.317zM19 8.249a.75.75 0 0 1 .75-.75h2a.75.75 0 0 1 0 1.5h-2a.75.75 0 0 1-.75-.75" />
+    </Svg>
+  </View>
+);
+
+export const SaveIcon: React.FC<{ active?: boolean }> = ({ active = false }) => (
   <View style={[styles.iconContainer, active && styles.activeIconContainer]}>
     <Image
       source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Save%20Icon%20-%20Action%20bar-uLNIGR1cH3vCvaZauDZ6eA9RtbNh8m.svg' }}
       style={[
-        styles.customIcon,
-        active && { tintColor: '#43086D' }
+        styles.customIcon
       ]}
+      tintColor={active ? '#43086D' : undefined}
       resizeMode="contain"
     />
   </View>
@@ -81,10 +100,9 @@ export const FollowIcon: React.FC<{ active?: boolean, size?: number, color?: str
       source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/follow%20icon-SQtzPpyMDTdtwCCC601O2HzxWCknrp.svg' }}
       style={[
         styles.followCustomIcon, 
-        { width: size, height: size },
-        active && { tintColor: '#FE2C55' },
-        { tintColor: color }
+        { width: size, height: size }
       ]}
+      tintColor={active ? '#FE2C55' : color}
       resizeMode="contain"
     />
   </View>
@@ -97,23 +115,44 @@ interface ActionButtonProps {
   onPress: (event?: any) => void;
   active?: boolean;
   isSuperVote?: boolean;
+  enableParticles?: boolean;
+  particleType?: 'popcorn' | 'fire';
 }
 
-export const ActionButton: React.FC<ActionButtonProps> = ({ icon, count, onPress, active, isSuperVote = false }) => (
-  <TouchableOpacity 
-    style={styles.actionButton} 
-    onPress={onPress}
-    activeOpacity={0.7}
-    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} // Increase touch area
-  >
-    <View style={[styles.actionIconContainer, active && styles.actionIconContainerActive]}>
-      {icon}
-    </View>
-    <Text style={[styles.actionButtonText, active && styles.actionButtonTextActive, isSuperVote && styles.superVoteText]}>
-      {typeof count === 'number' ? formatSocialNumber(count) : count}
-    </Text>
-  </TouchableOpacity>
- );
+export const ActionButton: React.FC<ActionButtonProps> = ({ 
+  icon, 
+  count, 
+  onPress, 
+  active, 
+  isSuperVote = false, 
+  enableParticles = false,
+  particleType = 'popcorn'
+}) => {
+
+  const handlePress = (event?: any) => {
+    onPress(event);
+  };
+
+  return (
+    <TouchableOpacity 
+      style={styles.actionButton} 
+      onPress={handlePress}
+      activeOpacity={0.7}
+      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+    >
+      <View style={[styles.actionIconContainer, active && styles.actionIconContainerActive]}>
+        {icon}
+      </View>
+      <Text style={[
+        styles.actionButtonText, 
+        active && styles.actionButtonTextActive, 
+        isSuperVote && styles.superVoteText
+      ]}>
+        {typeof count === 'number' ? formatSocialNumber(count) : count}
+      </Text>
+    </TouchableOpacity>
+  );
+};
 
 // Navigation Icons
 export const HomeIcon: React.FC<{ size?: number; color?: string }> = ({ size = 28, color = 'white' }) => (
@@ -290,5 +329,47 @@ const styles = StyleSheet.create({
     textShadowColor: '#FE2C55',
     textShadowOffset: { width: 0, height: 0 },
     textShadowRadius: 4,
+  },
+  iconWrapper: {
+    width: '100%',
+    height: '100%',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  particleContainer: {
+    position: 'absolute',
+    top: -20,
+    left: -20,
+    right: -20,
+    bottom: -20,
+    zIndex: 10,
+  },
+  popcornParticle: {
+    position: 'absolute',
+    width: 12,
+    height: 12,
+    backgroundColor: '#FFD700',
+    borderRadius: 6,
+    shadowColor: '#FFD700',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 8,
+    elevation: 15,
+    borderWidth: 2,
+    borderColor: '#FF0000', // Red border for visibility
+  },
+  fireParticle: {
+    position: 'absolute',
+    width: 10,
+    height: 16,
+    backgroundColor: '#FF6B35',
+    borderRadius: 5,
+    shadowColor: '#FF6B35',
+    shadowOffset: { width: 0, height: 0 },
+    shadowOpacity: 1,
+    shadowRadius: 10,
+    elevation: 20,
+    borderWidth: 2,
+    borderColor: '#00FF00', // Green border for visibility
   },
 });

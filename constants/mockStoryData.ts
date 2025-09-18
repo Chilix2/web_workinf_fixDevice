@@ -386,7 +386,7 @@ const generateDesignerProfiles = (): StoryCreator[] => {
 // Pre-generated stable random mix - this array is created once and never changes
 const STABLE_RANDOM_MIX = [
   // This is a pre-shuffled mix of user and designer indices
-  // Users: 0-4, Designers: 5-9 (total 10 stories)
+  // All 10 unique profiles (5 users + 5 designers) for maximum variety and scrolling
   { type: 'designer', index: 0 }, // couture_elena (most recent)
   { type: 'user', index: 0 },     // fashionista_emma  
   { type: 'designer', index: 3 }, // luxe_alessandro

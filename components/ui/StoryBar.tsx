@@ -2,11 +2,12 @@ import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
 import { users } from '../../constants/mockData';
+import { dedupeBy } from '../../utils/dedupeUtils';
 import UserAvatar from './UserAvatar';
 import { AvatarSize } from '../../utils/avatarUtils';
 import StoryCreator from './StoryCreator';
 import { activeTheme } from '../../constants/themes';
-import { TIKTOK_LAYOUT } from '../../constants/tiktokLayout';
+import { TIKTOK_LAYOUT, STORY_AVATAR_CONFIG } from '../../constants/tiktokLayout';
 
 type StoryBarProps = {
   onPressStory: (usernameOrId: string) => void;
@@ -16,20 +17,20 @@ type StoryBarProps = {
 
 const { width } = Dimensions.get('window');
 
-// Calculate story dimensions to fit exactly 3 stories in viewport with perfect centering
-const VISIBLE_STORIES = 3; // Show exactly 3 stories including "Your story"
+// Calculate story dimensions to fit exactly 3.25 stories in viewport with perfect centering
+const VISIBLE_STORIES = 3.25; // Show exactly 3.25 stories including "Your story" to indicate more content
 const STORY_GAP = 20; // Gap between stories
 const MAX_AVATAR_SIZE = 100; // Maximum avatar size for reasonable display
 
 // Calculate optimal avatar size first
-const TOTAL_GAP_SPACE = STORY_GAP * (VISIBLE_STORIES - 1); // 2 gaps between 3 stories
+const TOTAL_GAP_SPACE = STORY_GAP * (Math.floor(VISIBLE_STORIES) - 1); // gaps between visible stories
 const AVAILABLE_SPACE_FOR_AVATARS = width - TOTAL_GAP_SPACE;
 const CALCULATED_AVATAR_SIZE = Math.floor(AVAILABLE_SPACE_FOR_AVATARS / VISIBLE_STORIES);
 const STORY_AVATAR_SIZE = Math.min(CALCULATED_AVATAR_SIZE, MAX_AVATAR_SIZE);
 
-// Calculate the actual space used by 3 stories
+// Calculate the actual space used by visible stories
 const STORY_ITEM_WIDTH = STORY_AVATAR_SIZE + 16; // Avatar + padding for username
-const TOTAL_CONTENT_WIDTH = (STORY_ITEM_WIDTH * VISIBLE_STORIES) + (STORY_GAP * (VISIBLE_STORIES - 1));
+const TOTAL_CONTENT_WIDTH = (STORY_ITEM_WIDTH * Math.floor(VISIBLE_STORIES)) + (STORY_GAP * (Math.floor(VISIBLE_STORIES) - 1));
 
 // Calculate dynamic horizontal padding to center the content perfectly
 const HORIZONTAL_PADDING = Math.max(0, (width - TOTAL_CONTENT_WIDTH) / 2);
@@ -39,8 +40,12 @@ const HORIZONTAL_PADDING = Math.max(0, (width - TOTAL_CONTENT_WIDTH) / 2);
 const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryListChange }) => {
   const [showStoryCreator, setShowStoryCreator] = useState(false);
   
-  // Get all story creators and pass to parent
-  const allStoryCreators = useMemo(() => getAllStoryCreators(), []);
+  // Get all story creators and apply deduplication
+  const allStoryCreators = useMemo(() => {
+    const creators = getAllStoryCreators();
+    // Deduplicate by avatar to ensure each story avatar appears only once
+    return dedupeBy(creators, (creator) => creator.avatar);
+  }, []);
   
   // Create "Your Story" as first entry (always first)
   const currentUser = users.find(u => u.username === 'current_user');
@@ -57,13 +62,14 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
     isCurrentUser: true,
   }), [currentUser]);
 
-  // Get other story creators (limit to 2 to make exactly 3 total with "Your story")
+  // Get more story creators to show more stories while maintaining 3.25 visibility
+  // Show all available creators (up to 8-10 total) to allow horizontal scrolling
   const otherCreators = useMemo(() => 
-    allStoryCreators.slice(0, 2), 
+    allStoryCreators, // Show all deduplicated creators
     [allStoryCreators]
   );
 
-  // Combine: Your story first, then 2 others = exactly 3 total
+  // Combine: Your story first, then all others
   const allStoryUsers = useMemo(() => 
     [yourStory, ...otherCreators], 
     [yourStory, otherCreators]
@@ -75,20 +81,28 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
   }, [yourStory, allStoryCreators, onStoryListChange]);
 
   const handleStoryPress = useCallback((creator: any, index: number) => {
+    console.log('🎯 StoryBar: handleStoryPress called', { creator, index });
     const isCurrentUser = creator.username === 'current_user';
     const hasStories = creator.stories && creator.stories.length > 0;
     
+    console.log('🎯 StoryBar: Story press details', { 
+      isCurrentUser, 
+      hasStories, 
+      username: creator.username, 
+      id: creator.id 
+    });
+    
     if (isCurrentUser && !hasStories) {
+      console.log('🎯 StoryBar: Opening story creator');
       // Show story creator for current user with no stories
       setShowStoryCreator(true);
-    } else if (hasStories) {
-      // Navigate to story viewer
-      onPressStory(creator.username || creator.id);
     } else {
-      // Navigate to user profile
-      onUserPress(creator.id || creator.username);
+      console.log('🎯 StoryBar: Navigating to story viewer', creator.id);
+      // Always navigate to story viewer for any story click
+      // This ensures we go to story viewer, not post viewer
+      onPressStory(creator.id);
     }
-  }, [onPressStory, onUserPress]);
+  }, [onPressStory]);
 
   // Convert StoryCreator to User format for UserAvatar compatibility
   const convertToUser = useCallback((creator: any) => {
@@ -122,10 +136,16 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
         <Text style={styles.headline}>Yours</Text>
         
         <ScrollView
-          horizontal
+          horizontal={true}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
-          style={{ backgroundColor: '#000000' }}
+          style={styles.scrollViewStyle}
+          scrollEnabled={true}
+          bounces={true}
+          decelerationRate="normal"
+          nestedScrollEnabled={true}
+          keyboardShouldPersistTaps="handled"
+          onScrollBeginDrag={() => console.log('📜 ScrollView: Scroll started')}
         >
           {allStoryUsers && allStoryUsers.length > 0 ? allStoryUsers.map((creator, index) => {
             const isCurrentUser = creator.username === 'current_user' || creator.isCurrentUser;
@@ -151,12 +171,15 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
               >
                 <UserAvatar
                   user={user}
-                  size={STORY_AVATAR_SIZE}
+                  size={STORY_AVATAR_SIZE} // Use calculated size for consistency
                   showUsername={true}
                   showStoryRing={true}
                   storyStatus={storyStatus}
                   showAddButton={isCurrentUser && !hasStories}
-                  onPress={() => handleStoryPress(creator, index)}
+                  onPress={() => {
+                    console.log('🟢 UserAvatar onPress triggered!', { creator, index });
+                    handleStoryPress(creator, index);
+                  }}
                   onAddStory={isCurrentUser ? () => setShowStoryCreator(true) : undefined}
                 />
               </View>
@@ -195,17 +218,22 @@ const styles = StyleSheet.create({
     textAlign: 'center', // Center aligned like TikTok
     marginBottom: 8,
   },
+  scrollViewStyle: {
+    backgroundColor: '#000000',
+    flexGrow: 0, // Prevent ScrollView from taking full height
+  },
   scrollContent: {
-    paddingHorizontal: HORIZONTAL_PADDING,
+    paddingLeft: HORIZONTAL_PADDING, // Left padding for perfect centering
+    paddingRight: HORIZONTAL_PADDING, // Right padding for scroll end
     alignItems: 'flex-start', // Align to top to show usernames
     paddingBottom: 5, // Minimal bottom padding to bring PostCard closer
-    overflow: 'visible', // Ensure usernames aren't clipped
     backgroundColor: '#000000', // Ensure black background
+    flexDirection: 'row', // Ensure horizontal layout
   },
   storyItem: {
     alignItems: 'center',
-    width: STORY_ITEM_WIDTH, // Use the calculated story item width
-    marginRight: STORY_GAP, // Use calculated gap
+    width: STORY_ITEM_WIDTH, // Use calculated width for proper spacing
+    marginRight: STORY_GAP, // Use calculated gap for proper spacing
     backgroundColor: '#000000', // Ensure black background
   },
   partialStory: {

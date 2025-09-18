@@ -1,14 +1,18 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Animated } from 'react-native';
+import Reanimated, { useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
 import { MessageCircle, Share2, X } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
+// TODO: Replace expo-av with expo-video when migrating to SDK 54+
+import { Video, ResizeMode } from 'expo-av';
 import { ActionButton, UpvoteIcon, DownvoteIcon, CommentIcon, ShareIcon, SaveIcon, FollowIcon } from './ActionIcons';
 import UserAvatar from './UserAvatar';
 import { AvatarSize } from '../../utils/avatarUtils';
 import Follow from './Follow';
+import PexelsVideoPost from './PexelsVideoPost';
 import MiniStoryBar from './MiniStoryBar';
 import { Post, User, hasActiveStory, getPostClothingInfo, getUserById } from '../../constants/mockData';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
@@ -36,7 +40,9 @@ type PostCardProps = {
   isFollowing?: boolean;
   viewState?: 'initial' | 'fullscreen' | 'content-only';
   contentOpacity?: any; // Animated.Value
+  transitionProgress?: any; // Reanimated.SharedValue for transition progress (0 = S0, 1 = S1)
   onExitFullscreen?: () => void; // New prop for close button
+  isActive?: boolean; // Controls video playback - true when post is visible/focused in feed
 };
 
 const { width } = Dimensions.get('window');
@@ -53,9 +59,12 @@ const PostCard: React.FC<PostCardProps> = ({
   isFollowing: propIsFollowing = false,
   viewState = 'initial',
   contentOpacity,
-  onExitFullscreen
+  transitionProgress,
+  onExitFullscreen,
+  isActive = true, // Default to active for backward compatibility
 }) => {
   const router = useRouter();
+  const videoRef = useRef<Video>(null);
   const insets = useSafeAreaInsets();
   const [isFollowing, setIsFollowing] = useState(propIsFollowing);
   const [followed, setFollowed] = useState(propIsFollowing);
@@ -65,12 +74,67 @@ const PostCard: React.FC<PostCardProps> = ({
     setIsFollowing(propIsFollowing);
     setFollowed(propIsFollowing);
   }, [propIsFollowing]);
+
+  // Determine if post contains video content (check file extension, media type, or Pexels video)
+  const isVideoPost = useMemo(() => {
+    // First check explicit mediaType
+    if (post.mediaType === 'video') return true;
+    
+    // Check if it's a Pexels video
+    if (post.pexelsVideoId || post.imageUrl.startsWith('pexels:')) return true;
+    
+    // Then check file extension and URL patterns
+    const url = post.imageUrl.toLowerCase();
+    return url.includes('.mp4') || 
+           url.includes('.mov') || 
+           url.includes('.webm') || 
+           url.includes('.m4v') ||
+           url.includes('video') ||
+           url.includes('mp4') ||
+           url.match(/\.(mp4|mov|webm|m4v|avi|mkv)(\?|$)/);
+  }, [post.imageUrl, post.mediaType, post.pexelsVideoId]);
+
+  // Video playback control - optimized for performance
+  // Only play videos in fullscreen mode to improve S1 loading performance
+  // In S1 (initial view), show poster image instead of playing video
+  useEffect(() => {
+    if (videoRef.current && isVideoPost) {
+      // Only play video when in fullscreen mode and post is active
+      if (isActive && viewState === 'fullscreen') {
+        videoRef.current.playAsync();
+      } else {
+        videoRef.current.pauseAsync();
+      }
+    }
+  }, [isActive, isVideoPost, viewState]);
   
   const handleFollowPress = () => {
     setIsFollowing(!isFollowing);
     setFollowed(!followed);
     onFollow?.(user.id);
   };
+
+  // Animated style for engagement bar - only show when transition is mostly complete
+  const engagementBarAnimatedStyle = useAnimatedStyle(() => {
+    if (!transitionProgress) {
+      // If no transitionProgress provided, fall back to viewState logic
+      return {
+        opacity: viewState === 'fullscreen' ? 1 : 0,
+      };
+    }
+    
+    // Only show engagement buttons when transition is 80% complete to avoid S0.5 flash
+    const opacity = interpolate(
+      transitionProgress.value,
+      [0, 0.8, 1],
+      [0, 0, 1],
+      Extrapolation.CLAMP
+    );
+    
+    return {
+      opacity,
+    };
+  }, [viewState, transitionProgress]);
   const hasStory = hasActiveStory(user.id);
   
   // Get story creators with ACTIVE stories only for mini avatars
@@ -116,16 +180,70 @@ const PostCard: React.FC<PostCardProps> = ({
         activeOpacity={1}
         style={StyleSheet.absoluteFill}
       >
-        <Image 
-          source={{ uri: post.imageUrl }} 
-          style={[
-            styles.postImage,
-            viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen
-          ]}
-          contentFit="cover"
-          contentPosition="center"
-          transition={300}
-        />
+        {isVideoPost ? (
+          // Check if it's a Pexels video
+          post.pexelsVideoId || post.imageUrl.startsWith('pexels:') ? (
+            <PexelsVideoPost
+              videoId={post.pexelsVideoId || parseInt(post.imageUrl.replace('pexels:', ''))}
+              isActive={isActive}
+              viewState={viewState}
+              style={[
+                styles.postImage,
+                viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen,
+              ]}
+            />
+          ) : (
+            // Regular video file - uses same pre-analysis strategy as Pexels videos
+            <Video
+              ref={videoRef}
+              source={{ uri: post.imageUrl }}
+              style={[
+                styles.postImage,
+                viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen,
+              ]}
+              shouldPlay={isActive && viewState === 'fullscreen'} // Only play in fullscreen for performance
+              isLooping={true}
+              isMuted={true} // Start muted for better UX
+              resizeMode={ResizeMode.COVER}
+              useNativeControls={false}
+              // Performance optimizations
+              bufferConfig={{
+                minBufferMs: 2000,
+                maxBufferMs: 5000,
+                bufferForPlaybackMs: 1000,
+                bufferForPlaybackAfterRebufferMs: 1500,
+              }}
+              // Poster image for initial view to improve loading
+              poster={viewState === 'initial' ? 'https://images.pexels.com/photos/1926769/pexels-photo-1926769.jpeg?auto=compress&cs=tinysrgb&w=400&h=600&fit=crop' : undefined}
+              posterResizeMode="cover"
+              onError={(error) => {
+                console.log('Video error:', error);
+                // TODO: Implement fallback to show poster image when video fails
+                // For now, the poster image will be shown automatically
+              }}
+              onLoad={() => {
+                console.log('Video loaded successfully');
+              }}
+              onLoadStart={() => {
+                console.log('Video loading started');
+              }}
+              onBuffer={({ isBuffering }) => {
+                console.log('Video buffering:', isBuffering);
+              }}
+            />
+          )
+        ) : (
+          <Image 
+            source={{ uri: post.imageUrl }} 
+            style={[
+              styles.postImage,
+              viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen
+            ]}
+            contentFit="cover"
+            contentPosition="center"
+            transition={300}
+          />
+        )}
       </TouchableOpacity>
       
 
@@ -187,61 +305,56 @@ const PostCard: React.FC<PostCardProps> = ({
         </Animated.View>
       )}
 
-      {/* Side Action Buttons - Show only in fullscreen mode */}
+      {/* Engagement Bar - Show only when transition is mostly complete */}
       {viewState === 'fullscreen' && (
-        <Animated.View
+        <Reanimated.View
           style={[
-            styles.sideButtons,
-            {
-              opacity: contentOpacity || 1,
-              right: 12, // TikTok positioning
-              top: '50%', // Center vertically like TikTok
-              transform: [{ translateY: -120 }], // Adjust to center the button group
-              zIndex: 100, // Ensure buttons are above everything
-              elevation: 100, // For Android
-            }
+            styles.engagementBar,
+            styles.engagementBarFullscreen,
+            engagementBarAnimatedStyle
           ]}
-          pointerEvents="box-none" // Allow touches to pass through to child buttons only
         >
-          {/* Action Buttons */}
-          <ActionButton 
-            icon={<UpvoteIcon active={post.isLiked} />}
-            count={post.upvotes}
-            onPress={(e) => {
-              e?.stopPropagation?.(); // Prevent event bubbling
-              onUpvote?.(post.id);
-            }}
-            active={post.isLiked}
-          />
+            {/* Action Buttons */}
+            <ActionButton 
+              icon={<UpvoteIcon active={post.isLiked} />}
+              count={post.upvotes}
+              onPress={(e) => {
+                e?.stopPropagation?.(); // Prevent event bubbling
+                onUpvote?.(post.id);
+              }}
+              active={post.isLiked}
+              enableParticles={true}
+              particleType="popcorn"
+            />
 
-          <ActionButton 
-            icon={<DownvoteIcon active={post.isDisliked} />}
-            count={post.downvotes}
-            onPress={(e) => {
-              e?.stopPropagation?.(); // Prevent event bubbling
-              onDownvote?.(post.id);
-            }}
-            active={post.isDisliked}
-          />
+            <ActionButton 
+              icon={<DownvoteIcon active={post.isDisliked} />}
+              count={post.downvotes}
+              onPress={(e) => {
+                e?.stopPropagation?.(); // Prevent event bubbling
+                onDownvote?.(post.id);
+              }}
+              active={post.isDisliked}
+            />
 
-          <ActionButton 
-            icon={<CommentIcon />}
-            count={post.comments}
-            onPress={(e) => {
-              e?.stopPropagation?.(); // Prevent event bubbling
-              onComment?.(post.id);
-            }}
-          />
+            <ActionButton 
+              icon={<CommentIcon />}
+              count={post.commentCount}
+              onPress={(e) => {
+                e?.stopPropagation?.(); // Prevent event bubbling
+                onComment?.(post.id);
+              }}
+            />
 
-          <ActionButton 
-            icon={<ShareIcon />}
-            count={post.shares}
-            onPress={(e) => {
-              e?.stopPropagation?.(); // Prevent event bubbling
-              onShare?.(post.id);
-            }}
-          />
-        </Animated.View>
+            <ActionButton 
+              icon={<ShareIcon />}
+              count={post.shares}
+              onPress={(e) => {
+                e?.stopPropagation?.(); // Prevent event bubbling
+                onShare?.(post.id);
+              }}
+            />
+        </Reanimated.View>
       )}
     </View>
   );
@@ -264,7 +377,8 @@ const styles = StyleSheet.create({
     backgroundColor: 'black', // Ensure black background
   },
   containerFullscreen: {
-    borderRadius: 0, // No rounded corners in fullscreen
+    borderTopLeftRadius: 20, // Same rounded corners as S0 for consistent look
+    borderTopRightRadius: 20,
     margin: 0,
     height: screenHeight - responsiveSizes.tabBarHeight, // Correct height - above tab bar
     width: screenWidth, // Full screen width
@@ -283,7 +397,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
   },
   postImageFullscreen: {
-    borderRadius: 0,
+    borderTopLeftRadius: 20, // Match container radius for consistency
+    borderTopRightRadius: 20,
     // Same positioning as initial - consistent scaling
     top: 0,
     left: 0,
@@ -297,7 +412,8 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 20,
   },
   gradientFullscreen: {
-    borderRadius: 0,
+    borderTopLeftRadius: 20, // Match container radius for consistency
+    borderTopRightRadius: 20,
     // Same positioning as initial - consistent scaling
     top: 0,
     left: 0,
@@ -386,12 +502,24 @@ const styles = StyleSheet.create({
     zIndex: 50,
     pointerEvents: 'box-none',
   },
-  sideButtons: {
+  engagementBar: {
     position: 'absolute',
+    left: 0,
+    right: 0,
+    backgroundColor: 'transparent',
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    zIndex: 50,
+  },
+  engagementBarFullscreen: {
+    right: 12,
+    top: '50%',
+    left: 'auto',
+    transform: [{ translateY: -120 }],
+    flexDirection: 'column',
     alignItems: 'center',
-    gap: 20, // TikTok spacing between buttons
-    backgroundColor: 'transparent', // Ensure transparent background
-    flexDirection: 'column', // Vertical alignment
+    gap: 20,
+    paddingHorizontal: 8,
   },
   profileActionButton: {
     marginBottom: 8, // Space below profile button like Instagram Reels

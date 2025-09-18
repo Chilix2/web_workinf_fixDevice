@@ -11,7 +11,8 @@ import {
   TextInput,
   Alert
 } from 'react-native';
-import { X, Heart, Smile, ThumbsUp, Star, Siren as Fire, ArrowLeft, ArrowRight, Send, MessageCircle, Share2 } from 'lucide-react-native';
+import { X, Heart, Smile, ThumbsUp, Star, Siren as Fire, ArrowLeft, ArrowRight, Send, MessageCircle } from 'lucide-react-native';
+import { SaveIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 // TODO: Replace expo-av with expo-video when migrating to SDK 54+
@@ -593,7 +594,7 @@ export default function StoryViewer({
           
           {/* Share Button */}
           <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
-            <Share2 size={20} color="white" />
+            <SaveIcon />
           </TouchableOpacity>
         </View>
       </View>

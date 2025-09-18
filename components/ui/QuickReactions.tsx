@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { View, StyleSheet, Dimensions, Animated } from 'react-native';
+import { View, StyleSheet, Dimensions, Animated, Platform } from 'react-native';
 import { Text } from 'react-native';
 
 const { width, height } = Dimensions.get('window');
@@ -33,13 +33,13 @@ export default function QuickReactions({ reactions, onReactionComplete }: QuickR
           Animated.timing(animatedValue, {
             toValue: 1,
             duration: 200,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
           Animated.spring(animatedValue, {
             toValue: 1,
             tension: 100,
             friction: 8,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
         ]),
         // Float up and fade out
@@ -47,12 +47,12 @@ export default function QuickReactions({ reactions, onReactionComplete }: QuickR
           Animated.timing(animatedValue, {
             toValue: 0,
             duration: 1500,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
           Animated.timing(animatedValue, {
             toValue: 0,
             duration: 1500,
-            useNativeDriver: true,
+            useNativeDriver: Platform.OS !== 'web',
           }),
         ]),
       ]).start(() => {
@@ -64,7 +64,7 @@ export default function QuickReactions({ reactions, onReactionComplete }: QuickR
   if (reactions.length === 0) return null;
 
   return (
-    <View style={styles.container} pointerEvents="none">
+    <View style={[styles.container, { pointerEvents: 'none' } as any]}>
       {reactions.map((reaction, index) => {
         const key = `${reaction.emoji}-${index}`;
         const animatedValue = animatedValues.current[key];

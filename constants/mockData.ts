@@ -17,6 +17,8 @@ export interface Post {
   isSuperVoted?: boolean;
   moqStatus?: string;
   tags?: string[];
+  mediaType?: 'image' | 'video';
+  pexelsVideoId?: number; // For Pexels video integration
 }
 
 export interface Comment {
@@ -50,7 +52,7 @@ export interface User {
   dresscode?: string;
 }
 
-export const posts: Post[] = [
+const rawPosts: Post[] = [
   {
     id: '1',
     userId: 'u_fashionista_emma',
@@ -96,8 +98,9 @@ export const posts: Post[] = [
     userId: 'u_trendy_alex',
     username: 'trendy_alex',
     avatar: 'https://images.pexels.com/photos/1130626/pexels-photo-1130626.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop',
-    imageUrl: 'https://images.pexels.com/photos/1536619/pexels-photo-1536619.jpeg?auto=compress&cs=tinysrgb&w=400&h=600&fit=crop',
-    caption: 'Date night outfit sorted! This dress hits different under city lights 🌃',
+    imageUrl: 'pexels:5585950', // NEW VIDEO: Woman fitting clothes in front of mirror
+    caption: 'Finding the perfect fit ✨👗 Mirror moments that matter - when you know you found THE outfit! 💫 #PerfectFit #MirrorMoment #FashionVibes #StyleCheck',
+    pexelsVideoId: 5585950, // Video by Polina Tankilevitch - fashion fitting scene
     upvotes: 312,
     downvotes: 15,
     commentCount: 67,
@@ -109,7 +112,8 @@ export const posts: Post[] = [
     isDisliked: false,
     isSuperVoted: false,
     moqStatus: 'available',
-    tags: ['dress', 'date-night', 'elegant']
+    tags: ['fitting', 'mirror', 'fashion', 'style'],
+    mediaType: 'video'
   },
   {
     id: '4',
@@ -755,7 +759,7 @@ export const posts: Post[] = [
   }
 ];
 
-export const stories: Post[] = [
+const rawStories: Post[] = [
   {
     id: 'story1',
     userId: 'u_fashionista_emma',
@@ -1004,11 +1008,12 @@ const additionalDesigners = [
 
 // Import story creators to add to main users
 import { getAllStoryCreators } from './mockStoryData';
+import { dedupeBy, dedupeByProperty } from '../utils/dedupeUtils';
 
 // Generate users from posts and stories (these will be non-designers with round profiles) - FIXED VALUES
 const generatedUsers = Array.from(
   new Map(
-    [...posts, ...stories].map((item, index) => [
+    [...rawPosts, ...rawStories].map((item, index) => [
       item.username,
       {
         id: item.userId,
@@ -1082,7 +1087,10 @@ export const users: User[] = [
   })),
 ];
 
-export const comments: Comment[] = [
+// Apply deduplication to posts, stories, and comments
+export const posts: Post[] = dedupeBy(rawPosts, (post) => post.imageUrl);
+export const stories: Post[] = dedupeBy(rawStories, (story) => story.imageUrl);
+const rawComments: Comment[] = [
   {
     id: 'c1',
     username: 'style_lover',
@@ -1789,6 +1797,9 @@ const createFallbackUser = (id: string): User => ({
   isAd: false,
   postsCount: 0,
 });
+
+// Export deduplicated comments
+export const comments: Comment[] = dedupeBy(rawComments, (comment) => comment.avatar);
 
 export const getPostById = (id: string): Post | undefined => {
   if (!Array.isArray(posts)) {

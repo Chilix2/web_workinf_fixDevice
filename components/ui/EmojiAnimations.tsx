@@ -140,7 +140,7 @@ const EmojiAnimations: React.FC<EmojiAnimationsProps> = ({
   };
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    <View style={[StyleSheet.absoluteFill, { pointerEvents: 'none' } as any]}>
       {reactions.map((reaction) => {
         const burstReactions = createBurstReactions(reaction);
         return burstReactions.map((burstReaction) => (

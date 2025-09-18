@@ -4,7 +4,7 @@ import { createClient } from '@supabase/supabase-js';
 import { Database } from '../types/supabase';
 import { supabaseLogger } from '../utils/logger';
 
-// Hardcoded values - replace with environment variables in production
+// Hardcoded values - original integration (kept as-is per revert request)
 const SUPABASE_URL = 'https://mcfijskttowhxbilxjxj.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1jZmlqc2t0dG93aHhiaWx4anhqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTY1NDIwODksImV4cCI6MjA3MjExODA4OX0.geUEZ-5hpGJlvDyRkZPj75lh7j2apN0EDx_qpvWdOfo';
 

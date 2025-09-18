@@ -12,6 +12,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Image } from 'expo-image';
+import { Video, ResizeMode } from 'expo-av';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -84,7 +85,15 @@ const EDITOR_TOOLS = [
 export default function CreativeEditor() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { imageUri } = useLocalSearchParams<{ imageUri: string }>();
+  const { imageUri, mediaUri, mediaType } = useLocalSearchParams<{ 
+    imageUri?: string; 
+    mediaUri?: string; 
+    mediaType?: 'image' | 'video';
+  }>();
+  
+  // Use mediaUri if available, otherwise fall back to imageUri
+  const currentMediaUri = mediaUri || imageUri;
+  const currentMediaType = mediaType || 'image';
   
   // State
   const [activeTool, setActiveTool] = useState('text');
@@ -159,13 +168,25 @@ export default function CreativeEditor() {
 
   return (
     <View style={styles.container}>
-      {/* Image Canvas */}
+      {/* Media Canvas */}
       <View style={styles.canvas}>
-        <Image
-          source={{ uri: imageUri }}
-          style={styles.image}
-          contentFit="cover"
-        />
+        {currentMediaType === 'video' ? (
+          <Video
+            source={{ uri: currentMediaUri }}
+            style={styles.image}
+            shouldPlay={true}
+            isLooping={true}
+            isMuted={true}
+            resizeMode={ResizeMode.COVER}
+            useNativeControls={false}
+          />
+        ) : (
+          <Image
+            source={{ uri: currentMediaUri }}
+            style={styles.image}
+            contentFit="cover"
+          />
+        )}
         
         {/* Text Elements */}
         {textElements.map((element) => (

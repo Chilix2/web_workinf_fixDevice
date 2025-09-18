@@ -1,3 +1,4 @@
+
 /**
  * Unified Data Provider Service Layer
  * 
@@ -48,6 +49,8 @@ export interface Post {
   isSuperVoted?: boolean;
   moqStatus?: string;
   tags?: string[];
+  mediaType?: 'image' | 'video';
+  pexelsVideoId?: number; // For Pexels video integration
 }
 
 export interface Story {
@@ -89,6 +92,7 @@ export interface CreateStoryData {
 export interface CreateCommentData {
   postId: string;
   content: string;
+  parentId?: string;
 }
 
 // ============================================================================
@@ -830,3 +834,5 @@ const handleLikePost = async (postId: string) => {
   }
 };
 */
+
+

@@ -317,6 +317,8 @@ const PostViewer: React.FC<PostViewerProps> = ({
                 count={post.upvotes}
                 onPress={() => onUpvote?.(post.id)}
                 active={post.isLiked}
+                enableParticles={true}
+                particleType="popcorn"
                 isSuperVote={post.isSuperVoted}
               />
               

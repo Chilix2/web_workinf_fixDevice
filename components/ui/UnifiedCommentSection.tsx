@@ -34,6 +34,15 @@ import { AvatarSize } from '../../utils/avatarUtils';
 
 const { height: SCREEN_HEIGHT } = Dimensions.get('window');
 
+// Bottom sheet configuration
+const SHEET_HEIGHT_PERCENTAGE = 0.82; // 82% of screen
+const MAX_SHEET_HEIGHT = 640; // Cap at 640px
+const CLOSE_THRESHOLD_PERCENTAGE = 0.24; // 24% of sheet height
+const CLOSE_VELOCITY_THRESHOLD = 1400; // velocityY > 1400
+
+const SHEET_HEIGHT = Math.min(SCREEN_HEIGHT * SHEET_HEIGHT_PERCENTAGE, MAX_SHEET_HEIGHT);
+const CLOSE_THRESHOLD = SHEET_HEIGHT * CLOSE_THRESHOLD_PERCENTAGE;
+
 // --- TYPES ---
 interface User {
   id: string;
@@ -329,13 +338,13 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
         if (gestureState.dy > 0) {
           translateY.setValue(gestureState.dy);
           // Fade backdrop as we drag
-          const opacity = 1 - (gestureState.dy / SCREEN_HEIGHT);
+          const opacity = 1 - (gestureState.dy / SHEET_HEIGHT);
           backdropOpacity.setValue(Math.max(0, opacity));
         }
       },
       onPanResponderRelease: (_, gestureState) => {
-        // If dragged more than 30% of screen height or velocity is high, close
-        if (gestureState.dy > SCREEN_HEIGHT * 0.3 || gestureState.vy > 0.5) {
+        // If dragged more than 24% of sheet height or velocity > 1400, close
+        if (gestureState.dy > CLOSE_THRESHOLD || gestureState.vy > CLOSE_VELOCITY_THRESHOLD) {
           handleClose();
         } else {
           // Snap back to position
@@ -475,31 +484,7 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
   };
 
   return (
-    <>
-      {/* Backdrop - touchable to dismiss */}
-      <TouchableWithoutFeedback onPress={handleClose}>
-        <Animated.View 
-          style={[
-            styles.backdrop,
-            {
-              opacity: backdropOpacity,
-            }
-          ]}
-        />
-      </TouchableWithoutFeedback>
-
-      {/* Main container with swipe gesture */}
-      <Animated.View 
-        style={[
-          styles.container, 
-          containerStyle,
-          {
-            transform: [{ translateY }],
-          }
-        ]}
-        {...panResponder.panHandlers}
-      >
-        <BlurView intensity={blurIntensity} style={styles.blurContainer}>
+    <View style={[styles.container, containerStyle]}>
           {/* Header with drag handle */}
           {showHeader && (
             <View style={styles.header}>
@@ -673,37 +658,14 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
             </TouchableOpacity>
           </View>
         </View>
-      </BlurView>
-    </Animated.View>
-    </>
+    </View>
   );
 };
 
 // --- STYLES ---
 const styles = StyleSheet.create({
-  backdrop: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    zIndex: 999,
-  },
   container: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    height: '75%',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    overflow: 'hidden',
-    zIndex: 1000,
-  },
-  blurContainer: {
     flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.2)',
   },
   header: {
     borderBottomWidth: 1,
@@ -843,30 +805,32 @@ const styles = StyleSheet.create({
     fontSize: 72,
   },
   commentItem: {
-    marginBottom: 12,
+    marginBottom: 16,
+    paddingBottom: 8,
   },
   replyItem: {
     paddingLeft: 16,
-    borderLeftWidth: 2,
-    borderLeftColor: 'rgba(255, 255, 255, 0.3)',
+    marginLeft: 8,
+    borderLeftWidth: 1,
+    borderLeftColor: 'rgba(255, 255, 255, 0.15)',
   },
   activeReplyItem: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    padding: 8,
-    borderRadius: 8,
+    backgroundColor: 'rgba(139, 92, 246, 0.1)', // Using primary color with opacity
+    padding: 10,
+    borderRadius: 12,
     borderLeftWidth: 2,
-    borderLeftColor: '#DA972E',
+    borderLeftColor: '#8B5CF6', // Primary color
   },
   commentHeader: {
     flexDirection: 'row',
     alignItems: 'flex-start',
-    gap: 8,
+    gap: 10,
   },
   avatar: {
     width: 32,
     height: 32,
-    borderWidth: 2,
-    borderColor: 'rgba(255, 255, 255, 0.5)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
   commentContent: {
     flex: 1,
@@ -874,22 +838,24 @@ const styles = StyleSheet.create({
   commentMeta: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 2,
   },
   userName: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
     color: '#FFFFFF',
   },
   timestamp: {
     fontSize: 11,
-    color: 'rgba(255, 255, 255, 0.7)',
+    color: 'rgba(255, 255, 255, 0.5)',
   },
   commentText: {
     fontSize: 14,
     color: '#FFFFFF',
-    marginBottom: 8,
+    marginBottom: 6,
+    lineHeight: 20,
   },
   gifImage: {
     width: 200,
@@ -920,8 +886,9 @@ const styles = StyleSheet.create({
   commentActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 16,
-    marginBottom: 8,
+    gap: 20,
+    marginTop: 4,
+    marginBottom: 6,
   },
   actionButton: {
     flexDirection: 'row',
@@ -929,74 +896,76 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   actionText: {
-    fontSize: 11,
-    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '500',
+    color: 'rgba(255, 255, 255, 0.7)',
   },
   repliesSection: {
-    marginTop: 8,
+    marginTop: 6,
   },
   viewRepliesButton: {
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    paddingHorizontal: 12,
-    paddingVertical: 4,
-    borderRadius: 16,
+    paddingVertical: 5,
     alignSelf: 'flex-start',
     marginBottom: 8,
   },
   viewRepliesText: {
-    fontSize: 11,
-    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#A78BFA', // Secondary color from theme
   },
   repliesList: {
     gap: 12,
   },
   inputArea: {
-    paddingVertical: 4,
-    paddingHorizontal: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 12,
     borderTopWidth: 1,
-    borderTopColor: 'rgba(255, 255, 255, 0.2)',
-    backgroundColor: '#9370DB4D',
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+    backgroundColor: 'rgba(139, 92, 246, 0.15)', // Primary color with opacity
   },
   replyBanner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    backgroundColor: '#DA972E33',
-    padding: 8,
-    borderRadius: 6,
-    marginBottom: 8,
+    backgroundColor: 'rgba(139, 92, 246, 0.2)', // Primary color with opacity
+    padding: 10,
+    borderRadius: 8,
+    marginBottom: 10,
   },
   replyInfo: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: 6,
   },
   replyLabel: {
-    fontSize: 11,
-    color: '#FFFFFF',
+    fontSize: 12,
+    color: 'rgba(255, 255, 255, 0.7)',
   },
   replyUserName: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
-    color: '#FFFFFF',
+    color: '#C4B5FD', // Accent color from theme
   },
   cancelReplyButton: {
-    width: 24,
-    height: 24,
+    width: 28,
+    height: 28,
     justifyContent: 'center',
     alignItems: 'center',
+    borderRadius: 14,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   reactionsContainer: {
-    paddingVertical: 8,
+    paddingVertical: 10,
     paddingHorizontal: 4,
   },
   reactionButton: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
-    marginHorizontal: 2,
+    marginHorizontal: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   reactionButtonText: {
     fontSize: 18,
@@ -1005,37 +974,40 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     position: 'relative',
+    marginTop: 4,
   },
   inputButtonsLeft: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    marginRight: 8,
+    gap: 10,
+    marginRight: 10,
   },
   inputIconButton: {
-    width: 32,
-    height: 32,
+    width: 36,
+    height: 36,
     justifyContent: 'center',
     alignItems: 'center',
+    borderRadius: 18,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   textInput: {
     flex: 1,
-    height: 32,
-    backgroundColor: '#FFFFFF4D',
-    borderRadius: 16,
-    paddingHorizontal: 12,
-    paddingRight: 40,
+    height: 40,
+    backgroundColor: 'rgba(255, 255, 255, 0.12)',
+    borderRadius: 20,
+    paddingHorizontal: 16,
+    paddingRight: 44,
     fontSize: 14,
     color: '#FFFFFF',
-    lineHeight: 32,
+    lineHeight: 20,
   },
   sendButton: {
     position: 'absolute',
-    right: 4,
-    width: 28,
-    height: 28,
-    backgroundColor: '#DA972E',
-    borderRadius: 14,
+    right: 6,
+    width: 32,
+    height: 32,
+    backgroundColor: '#8B5CF6', // Primary color
+    borderRadius: 16,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1044,16 +1016,21 @@ const styles = StyleSheet.create({
     bottom: 200,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.9)',
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
+    backgroundColor: 'rgba(31, 41, 55, 0.95)', // Dark theme card color
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
     padding: 16,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(139, 92, 246, 0.3)', // Primary color with opacity
   },
   gifPickerHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 12,
+    marginBottom: 16,
+    paddingBottom: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.1)',
   },
   gifPickerTitle: {
     fontSize: 16,
@@ -1062,12 +1039,15 @@ const styles = StyleSheet.create({
   },
   gifList: {
     flexDirection: 'row',
+    paddingVertical: 8,
   },
   gifPreview: {
-    width: 80,
-    height: 80,
-    borderRadius: 8,
-    marginRight: 8,
+    width: 100,
+    height: 100,
+    borderRadius: 12,
+    marginRight: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
 });
 

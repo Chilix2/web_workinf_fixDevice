@@ -20,9 +20,11 @@
       "bundler": "metro",
       "favicon": "./assets/images/favicon.png"
     },
+    "jsEngine": "jsc",
     "plugins": [
-      "expo-font", 
-      "expo-web-browser"
+      "expo-font",
+      "expo-web-browser",
+      "expo-router"
     ],
     "image": {
       "cache": true,

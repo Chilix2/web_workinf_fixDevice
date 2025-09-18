@@ -96,8 +96,8 @@ export function UserAvatar({
                 {ringColors.map((color, index) => (
                   <Stop
                     key={index}
-                    offset={`${(index / (ringColors.length - 1)) * 100}%`}
-                    stopColor={color}
+                    offset={`${(index / Math.max(1, ringColors.length - 1)) * 100}%`}
+                    stopColor={typeof color === 'string' ? color : '#C0C0C0'}
                   />
                 ))}
               </SvgLinearGradient>
@@ -241,16 +241,22 @@ export function UserAvatar({
             position: 'relative',
             zIndex: 10, // Lower z-index, just above StoryBar content
             elevation: 10, // Android elevation
+            marginTop: 5, // Instagram's actual minimal spacing between avatar and username
           }}>
             <Text
               style={[
                 styles.username,
-                { color: theme.colors.text },
+                { 
+                  color: '#FFFFFF', // Force white color for visibility
+                  fontSize: 12,
+                  textAlign: 'center',
+                  fontWeight: '500',
+                },
                 usernameStyle,
               ]}
               numberOfLines={1}
             >
-              {user.isCurrentUser ? 'Your story' : (user.username || 'No username')}
+              {user.isCurrentUser ? 'Your story' : (user.username || user.name || 'No username')}
             </Text>
           </View>
         )}

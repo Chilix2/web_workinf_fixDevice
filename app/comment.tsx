@@ -17,16 +17,15 @@ export default function CommentModal() {
   };
 
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
+    <View style={[StyleSheet.absoluteFill, { pointerEvents: 'box-none' } as any]}>
       {/* Top 25%: transparent area showing post content */}
       <Pressable
-        style={styles.transparentOverlay}
-        pointerEvents={isTyping ? 'box-only' : 'none'}
+        style={[styles.transparentOverlay, { pointerEvents: isTyping ? 'box-only' : 'none' } as any]}
         onPress={isTyping ? () => Keyboard.dismiss() : undefined}
       />
 
       {/* Bottom 75%: the comment sheet */}
-      <View style={styles.sheetContainer} pointerEvents="box-none">
+      <View style={[styles.sheetContainer, { pointerEvents: 'box-none' } as any]}>
         <CommentSection 
           postId={postId as string} 
           onClose={handleClose}

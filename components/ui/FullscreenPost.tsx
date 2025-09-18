@@ -172,6 +172,8 @@ const FullscreenPost: React.FC<FullscreenPostProps> = ({
                   count={post.upvotes}
                   onPress={() => console.log('Upvote')}
                   active={post.isLiked}
+                  enableParticles={true}
+                  particleType="popcorn"
                   isSuperVote={post.isSuperVoted}
                 />
                 
@@ -218,6 +220,8 @@ const FullscreenPost: React.FC<FullscreenPostProps> = ({
             count={post.upvotes}
             onPress={() => console.log('Upvote')}
             active={post.isLiked}
+            enableParticles={true}
+            particleType="popcorn"
             isSuperVote={post.isSuperVoted}
           />
           

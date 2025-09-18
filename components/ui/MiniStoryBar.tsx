@@ -108,6 +108,13 @@ const MiniStoryBar: React.FC<MiniStoryBarProps> = ({
       })();
 
   const handleStoryPress = (creator: any, index: number) => {
+    console.log('🔵 MiniStoryBar: handleStoryPress', { 
+      username: creator.username, 
+      id: creator.id,
+      isCurrentUser: creator.isCurrentUser,
+      hasStories: creator.stories?.length > 0
+    });
+    
     if (creator.username === 'current_user' || creator.isCurrentUser) {
       // Handle "Your Story" tap
       if (creator.stories && creator.stories.length > 0 && onPressStory) {
@@ -191,7 +198,7 @@ const MiniStoryBar: React.FC<MiniStoryBarProps> = ({
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={styles.scrollContent}
-        pointerEvents="auto"
+        style={{ pointerEvents: 'auto' } as any}
       >
         {limitedCreators.map((creator, index) => {
           const user = convertToUser(creator);

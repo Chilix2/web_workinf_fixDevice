@@ -71,10 +71,10 @@ export default function SimpleSignInEnhancedScreen() {
     
     // Shake animation
     Animated.sequence([
-      Animated.timing(shakeAnimation, { toValue: 10, duration: 100, useNativeDriver: true }),
-      Animated.timing(shakeAnimation, { toValue: -10, duration: 100, useNativeDriver: true }),
-      Animated.timing(shakeAnimation, { toValue: 10, duration: 100, useNativeDriver: true }),
-      Animated.timing(shakeAnimation, { toValue: 0, duration: 100, useNativeDriver: true }),
+      Animated.timing(shakeAnimation, { toValue: 10, duration: 100, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(shakeAnimation, { toValue: -10, duration: 100, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(shakeAnimation, { toValue: 10, duration: 100, useNativeDriver: Platform.OS !== 'web' }),
+      Animated.timing(shakeAnimation, { toValue: 0, duration: 100, useNativeDriver: Platform.OS !== 'web' }),
     ]).start();
   };
 

@@ -10,7 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Check } from 'lucide-react-native';
 import { supabase } from '../../lib/supabase';
 import { responsiveSize } from '../../utils/screenUtils';
@@ -19,13 +19,30 @@ import StylishPicker from '../../components/ui/StylishPicker';
 
 export default function SizePreferencesSimpleScreen() {
   const router = useRouter();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const [gender, setGender] = useState<'male' | 'female' | null>(null);
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [allRequiredFieldsFilled, setAllRequiredFieldsFilled] = useState(false);
 
   useEffect(() => {
     loadUserGender();
   }, []);
+
+  useEffect(() => {
+    checkRequiredFields();
+  }, [gender, selectedSizes]);
+
+  const checkRequiredFields = () => {
+    if (!gender) {
+      setAllRequiredFieldsFilled(false);
+      return;
+    }
+
+    const mandatoryItems = MANDATORY_SIZES[gender].filter(item => item.isMandatory);
+    const allFilled = mandatoryItems.every(item => selectedSizes[item.category]);
+    setAllRequiredFieldsFilled(allFilled);
+  };
 
   const loadUserGender = async () => {
     try {
@@ -113,7 +130,7 @@ export default function SizePreferencesSimpleScreen() {
         throw error;
       }
       
-      router.push('/(onboarding)/profile-picture-style');
+      router.push(returnTo === 'profile-setup' ? '/(onboarding)/profile-setup' : '/(onboarding)/profile-setup');
     } catch (error: any) {
       console.error('Error saving size preferences:', error);
       Alert.alert('Error', 'Failed to save size preferences. Please try again.');
@@ -167,9 +184,13 @@ export default function SizePreferencesSimpleScreen() {
             <ArrowLeft size={24} color="#374151" />
           </TouchableOpacity>
           <Text style={styles.title}>Size Preferences</Text>
-          <TouchableOpacity onPress={handleContinue} disabled={isSubmitting}>
-            <Check size={24} color="#8B5CF6" />
-          </TouchableOpacity>
+          {allRequiredFieldsFilled ? (
+            <View style={styles.checkmarkContainer}>
+              <Check size={20} color="#10B981" />
+            </View>
+          ) : (
+            <View style={{ width: 32 }} />
+          )}
         </View>
 
         <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
@@ -227,11 +248,17 @@ export default function SizePreferencesSimpleScreen() {
 
           {/* Continue Button */}
           <TouchableOpacity
-            style={styles.continueButton}
+            style={[
+              styles.continueButton,
+              !allRequiredFieldsFilled && styles.continueButtonDisabled
+            ]}
             onPress={handleContinue}
-            disabled={isSubmitting}
+            disabled={isSubmitting || !allRequiredFieldsFilled}
           >
-            <Text style={styles.continueButtonText}>
+            <Text style={[
+              styles.continueButtonText,
+              !allRequiredFieldsFilled && styles.continueButtonTextDisabled
+            ]}>
               {isSubmitting ? 'Saving...' : 'Continue'}
             </Text>
           </TouchableOpacity>
@@ -262,6 +289,14 @@ const styles = StyleSheet.create({
     fontSize: responsiveSize(20),
     fontWeight: '600',
     color: '#111827',
+  },
+  checkmarkContainer: {
+    backgroundColor: '#10B981',
+    borderRadius: responsiveSize(16),
+    width: responsiveSize(32),
+    height: responsiveSize(32),
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   subtitle: {
     fontSize: responsiveSize(14),
@@ -314,6 +349,14 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: responsiveSize(16),
     fontWeight: '600',
+  },
+  continueButtonDisabled: {
+    backgroundColor: '#9CA3AF',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
+  continueButtonTextDisabled: {
+    color: '#D1D5DB',
   },
   genderSelection: {
     flex: 1,

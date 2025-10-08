@@ -12,7 +12,7 @@ import {
   Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Check, X } from 'lucide-react-native';
 import { supabase } from '../../lib/supabase';
 import { validateUsername, formatUsernameInput, generateUsernameSuggestions } from '../../utils/usernameValidation';
@@ -21,6 +21,7 @@ type UsernameStatus = 'checking' | 'available' | 'taken' | 'invalid' | 'empty';
 
 export default function PersonalInfoSimpleScreen() {
   const router = useRouter();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   
   const [formData, setFormData] = useState({
     fullName: '',
@@ -182,8 +183,12 @@ export default function PersonalInfoSimpleScreen() {
         return;
       }
       
-      // Navigate to next step
-      router.push('/(onboarding)/password-creation');
+      // Navigate to next step or back to profile setup
+      if (returnTo === 'profile-setup') {
+        router.push('/(onboarding)/profile-setup');
+      } else {
+        router.push('/(onboarding)/password-creation');
+      }
     } catch (error: any) {
       console.error('Error saving personal info:', error);
       Alert.alert('Error', 'Failed to save information. Please try again.');

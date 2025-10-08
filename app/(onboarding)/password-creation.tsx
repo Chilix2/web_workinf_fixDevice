@@ -12,7 +12,7 @@ import {
   Dimensions,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
+import { useRouter, useLocalSearchParams } from 'expo-router';
 import { ArrowLeft, Eye, EyeOff, Check, X } from 'lucide-react-native';
 import { updateUserPassword } from '../../lib/auth';
 import { supabase } from '../../lib/supabase';
@@ -21,6 +21,7 @@ import { responsiveSizes, isSmallScreen } from '../../utils/screenUtils';
 
 export default function PasswordCreationScreen() {
   const router = useRouter();
+  const { returnTo } = useLocalSearchParams<{ returnTo?: string }>();
   const { setUserData } = useOnboardingStore();
   
   const [password, setPassword] = useState('');
@@ -82,7 +83,7 @@ export default function PasswordCreationScreen() {
 
       // Save password to store for final profile creation
       setUserData({ password });
-      router.push('/(onboarding)/size-preferences-simple');
+      router.push(returnTo === 'profile-setup' ? '/(onboarding)/profile-setup' : '/(onboarding)/size-preferences-simple');
     } catch (err: any) {
       setError(err.message || 'Failed to set password');
     } finally {

@@ -251,28 +251,55 @@ export const decideRenderingStrategy = ({
   console.log(`  Container: ${containerWidth}x${containerHeight} (${containerAspectRatio.toFixed(3)})`);
   console.log(`  Aspect Ratio Difference: ${aspectRatioDiff.toFixed(3)}`);
 
-  // Perfect/near-perfect match → CONTAIN (scale/resize), no blur, no bars
-  // This ensures the video scales properly without cropping
-  if (aspectRatioDiff <= 0.03) {
-    console.log('✅ STRATEGY: Perfect Match - CONTAIN (scale/resize, no blur)');
+  // Special case: Square containers (1:1) with vertical videos (9:16) - use COVER
+  // This ensures the video fills the square container by showing the center square portion
+  if (Math.abs(containerAspectRatio - 1) < 0.1 && videoAspectRatio < 0.6) {
+    console.log('✅ STRATEGY: Square container with vertical video - COVER (center crop)');
     return { 
-      resizeMode: 'contain', 
+      resizeMode: 'cover', 
       useBlurBackdrop: false, 
-      reason: 'Perfect aspect ratio match - scale to fit container completely',
+      reason: 'Square container with vertical video - center crop to fill',
       aspectRatioDiff,
       videoAspectRatio,
       containerAspectRatio
     };
   }
 
-  // Moderate mismatch → CONTAIN with scaling, no blur
-  // Scale to fit properly without cropping content
-  if (aspectRatioDiff <= 0.12) {
-    console.log('✅ STRATEGY: Moderate Mismatch - CONTAIN with scaling');
+  // Special case: Square containers (1:1) with horizontal videos (16:9) - use COVER
+  if (Math.abs(containerAspectRatio - 1) < 0.1 && videoAspectRatio > 1.4) {
+    console.log('✅ STRATEGY: Square container with horizontal video - COVER (center crop)');
     return { 
-      resizeMode: 'contain', 
+      resizeMode: 'cover', 
       useBlurBackdrop: false, 
-      reason: 'Moderate mismatch - scale to fit without cropping content',
+      reason: 'Square container with horizontal video - center crop to fill',
+      aspectRatioDiff,
+      videoAspectRatio,
+      containerAspectRatio
+    };
+  }
+
+  // Perfect/near-perfect match → COVER for social media feeds (no letterboxing)
+  // This ensures the video fills the container edge-to-edge
+  if (aspectRatioDiff <= 0.03) {
+    console.log('✅ STRATEGY: Perfect Match - COVER (fill container)');
+    return { 
+      resizeMode: 'cover', 
+      useBlurBackdrop: false, 
+      reason: 'Perfect aspect ratio match - fill container completely',
+      aspectRatioDiff,
+      videoAspectRatio,
+      containerAspectRatio
+    };
+  }
+
+  // Moderate mismatch → COVER with center crop (like TikTok/Instagram)
+  // Fill the container and crop edges to avoid letterboxing
+  if (aspectRatioDiff <= 0.12) {
+    console.log('✅ STRATEGY: Moderate Mismatch - COVER with center crop');
+    return { 
+      resizeMode: 'cover', 
+      useBlurBackdrop: false, 
+      reason: 'Moderate mismatch - fill container with center crop',
       aspectRatioDiff,
       videoAspectRatio,
       containerAspectRatio

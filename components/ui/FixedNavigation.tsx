@@ -38,7 +38,7 @@ export function FixedNavigation({ currentScreen, currentTab, headerTitle }: Fixe
     },
     { 
       type: 'avatar',
-      route: '/(creator)/user1', 
+      route: '/(creator)/user1', // Current user profile
       label: 'Profile',
       hasNotification: false
     }

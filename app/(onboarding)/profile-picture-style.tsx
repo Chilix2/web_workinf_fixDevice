@@ -51,14 +51,8 @@ const OUTFIT_STYLES_FEMALE = [
     selected: false 
   },
   { 
-    id: 'bohemian', 
-    name: 'Bohemian', 
-    image: 'https://images.unsplash.com/photo-1508214751196-bcfd4ca60f91?w=400&h=400&fit=crop',
-    selected: false 
-  },
-  { 
     id: 'vintage', 
-    name: 'Vintage', 
+    name: 'Vintage/Bohemian', 
     image: 'https://images.unsplash.com/photo-1469334031218-e382a71b716b?w=400&h=400&fit=crop',
     selected: false 
   },
@@ -72,6 +66,12 @@ const OUTFIT_STYLES_FEMALE = [
     id: 'athleisure', 
     name: 'Athleisure', 
     image: 'https://images.unsplash.com/photo-1518459031867-a89b944bffe4?w=400&h=400&fit=crop',
+    selected: false 
+  },
+  { 
+    id: 'event-party', 
+    name: 'Event/Party', 
+    image: 'https://images.unsplash.com/photo-1566479179817-c0e3b2e1c0b0?w=400&h=400&fit=crop',
     selected: false 
   },
 ];
@@ -129,6 +129,12 @@ const OUTFIT_STYLES_MALE = [
     id: 'preppy', 
     name: 'Preppy', 
     image: 'https://images.unsplash.com/photo-1493146852326-2d9d3d3f1b80?w=400&h=400&fit=crop',
+    selected: false 
+  },
+  { 
+    id: 'event-party', 
+    name: 'Event/Party', 
+    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=400&fit=crop',
     selected: false 
   },
 ];

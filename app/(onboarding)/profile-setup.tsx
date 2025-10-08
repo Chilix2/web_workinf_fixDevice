@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -6,6 +6,8 @@ import {
   ScrollView,
   Image,
   Alert,
+  StyleSheet,
+  ActivityIndicator,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
@@ -13,6 +15,7 @@ import { ArrowLeft, Check, Pencil, Camera } from 'lucide-react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useOnboardingStore } from '../../lib/store';
 import { supabase } from '../../lib/supabase';
+import { responsiveSize } from '../../utils/screenUtils';
 
 const STYLE_OPTIONS = [
   'Minimalist Chic',
@@ -31,50 +34,99 @@ export default function ProfileSetupScreen() {
   const router = useRouter();
   const { userData, setUserData } = useOnboardingStore();
   
-  const [selectedStyle, setSelectedStyle] = useState(userData.outfitStyle || '');
-  const [profilePhoto, setProfilePhoto] = useState(userData.photo || '');
+  const [selectedStyle, setSelectedStyle] = useState('');
+  const [profilePhoto, setProfilePhoto] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [profileData, setProfileData] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    loadProfileData();
+  }, []);
+
+  const loadProfileData = async () => {
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile, error } = await supabase
+        .from('profiles')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      if (error && error.code !== 'PGRST116') {
+        console.error('Error loading profile:', error);
+        return;
+      }
+
+      if (profile) {
+        setProfileData(profile);
+        setSelectedStyle(profile.outfit_style || '');
+        setProfilePhoto(profile.photo_url || '');
+      }
+    } catch (error) {
+      console.error('Error loading profile data:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const pickImage = async () => {
-    // Request permission
-    const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    
-    if (permissionResult.granted === false) {
-      Alert.alert('Permission Required', 'Permission to access camera roll is required!');
-      return;
-    }
+    try {
+      console.log('📸 Starting image picker...');
+      // Request permission
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      
+      if (permissionResult.granted === false) {
+        Alert.alert('Permission Required', 'Permission to access camera roll is required!');
+        return;
+      }
 
-    // Launch image picker
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
+      console.log('📸 Launching image picker...');
+      // Launch image picker
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
 
-    if (!result.canceled && result.assets[0]) {
-      setProfilePhoto(result.assets[0].uri);
+      console.log('📸 Image picker result:', result);
+
+      if (!result.canceled && result.assets[0]) {
+        console.log('📸 Setting profile photo:', result.assets[0].uri);
+        setProfilePhoto(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error('Error picking image:', error);
+      Alert.alert('Error', 'Failed to pick image. Please try again.');
     }
   };
 
   const takePhoto = async () => {
-    // Request permission
-    const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
-    
-    if (permissionResult.granted === false) {
-      Alert.alert('Permission Required', 'Permission to access camera is required!');
-      return;
-    }
+    try {
+      // Request permission
+      const permissionResult = await ImagePicker.requestCameraPermissionsAsync();
+      
+      if (permissionResult.granted === false) {
+        Alert.alert('Permission Required', 'Permission to access camera is required!');
+        return;
+      }
 
-    // Launch camera
-    const result = await ImagePicker.launchCameraAsync({
-      allowsEditing: true,
-      aspect: [1, 1],
-      quality: 0.8,
-    });
+      // Launch camera
+      const result = await ImagePicker.launchCameraAsync({
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.8,
+      });
 
-    if (!result.canceled && result.assets[0]) {
-      setProfilePhoto(result.assets[0].uri);
+      if (!result.canceled && result.assets[0]) {
+        setProfilePhoto(result.assets[0].uri);
+      }
+    } catch (error) {
+      console.error('Error taking photo:', error);
+      Alert.alert('Error', 'Failed to take photo. Please try again.');
     }
   };
 
@@ -86,7 +138,8 @@ export default function ProfileSetupScreen() {
         { text: 'Camera', onPress: takePhoto },
         { text: 'Photo Library', onPress: pickImage },
         { text: 'Cancel', style: 'cancel' }
-      ]
+      ],
+      { cancelable: true }
     );
   };
 
@@ -96,7 +149,7 @@ export default function ProfileSetupScreen() {
       if (!user) throw new Error('No user found');
 
       // Create a unique filename
-      const fileExt = photoUri.split('.').pop();
+      const fileExt = photoUri.split('.').pop() || 'jpg';
       const fileName = `${user.id}-${Date.now()}.${fileExt}`;
       const filePath = `avatars/${fileName}`;
 
@@ -112,13 +165,17 @@ export default function ProfileSetupScreen() {
           upsert: true
         });
 
-      if (error) throw error;
+      if (error) {
+        console.error('Upload error:', error);
+        throw error;
+      }
 
       // Get public URL
       const { data: { publicUrl } } = supabase.storage
         .from('avatars')
         .getPublicUrl(filePath);
 
+      console.log('Photo uploaded successfully:', publicUrl);
       return publicUrl;
     } catch (error) {
       console.error('Error uploading photo:', error);
@@ -135,6 +192,12 @@ export default function ProfileSetupScreen() {
     setIsSubmitting(true);
     
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        Alert.alert('Error', 'No authenticated user found');
+        return;
+      }
+
       let photoUrl = profilePhoto;
       
       // Upload photo to Supabase if it's a local file
@@ -145,14 +208,30 @@ export default function ProfileSetupScreen() {
         }
       }
 
+      // Update the profile in Supabase
+      const { error } = await supabase
+        .from('profiles')
+        .update({
+          outfit_style: selectedStyle,
+          photo_url: photoUrl,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', user.id);
+
+      if (error) {
+        throw error;
+      }
+
+      // Update the store
       const profileData = {
         outfitStyle: selectedStyle,
         photo: photoUrl,
+        onboardingCompleted: true,
       };
       
       setUserData(profileData);
       router.push('/(onboarding)/completed');
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error updating profile:', error);
       Alert.alert('Error', 'Failed to save profile. Please try again.');
     } finally {
@@ -163,117 +242,123 @@ export default function ProfileSetupScreen() {
   const EditButton = ({ onPress }: { onPress: () => void }) => (
     <TouchableOpacity
       onPress={onPress}
-      className="absolute right-0 top-1/2 -translate-y-1/2 p-2"
+      style={styles.editButton}
     >
       <Pencil size={16} color="#8B5CF6" />
     </TouchableOpacity>
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
-      <View className="flex-1">
+    <SafeAreaView style={styles.container}>
+      <View style={styles.content}>
         {/* Header */}
-        <View className="flex-row items-center justify-between px-6 py-4">
+        <View style={styles.header}>
           <TouchableOpacity
             onPress={() => router.back()}
-            className="p-2"
+            style={styles.backButton}
           >
             <ArrowLeft size={20} color="#374151" />
           </TouchableOpacity>
-          <Text className="text-lg font-medium text-gray-900">Profile Setup</Text>
+          <Text style={styles.headerTitle}>Profile Setup</Text>
           <TouchableOpacity
             onPress={handleSubmit}
             disabled={isSubmitting || !selectedStyle}
-            className="p-2"
+            style={styles.backButton}
           >
             <Check size={20} color={selectedStyle ? "#8B5CF6" : "#9CA3AF"} />
           </TouchableOpacity>
         </View>
 
-        <ScrollView className="flex-1 px-6">
+        {loading ? (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator size="large" color="#8B5CF6" />
+            <Text style={styles.loadingText}>Loading profile...</Text>
+          </View>
+        ) : (
+          <>
+            <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
           {/* Profile Photo Section */}
-          <View className="items-center mb-8">
+          <View style={styles.photoSection}>
             <TouchableOpacity
               onPress={showImageOptions}
-              className="relative"
+              style={styles.photoContainer}
             >
-              <View className="w-24 h-24 rounded-full bg-gray-200 items-center justify-center overflow-hidden">
+              <View style={styles.photoCircle}>
                 {profilePhoto ? (
                   <Image
                     source={{ uri: profilePhoto }}
-                    className="w-full h-full"
+                    style={styles.photo}
                     resizeMode="cover"
                   />
                 ) : (
                   <Camera size={32} color="#9CA3AF" />
                 )}
               </View>
-              <View className="absolute -bottom-1 -right-1 w-8 h-8 bg-purple-500 rounded-full items-center justify-center">
-                <Camera size={16} color="white" />
-              </View>
             </TouchableOpacity>
-            <Text className="text-sm text-gray-500 mt-2">Add Profile Photo</Text>
+            <Text style={styles.photoLabel}>
+              {profilePhoto ? 'Tap to change photo' : 'Add Profile Photo'}
+            </Text>
           </View>
 
           {/* Profile Summary */}
-          <View className="space-y-4 mb-8">
-            <Text className="text-lg font-medium text-gray-900">Profile Summary</Text>
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Profile Summary</Text>
             
-            <View className="border-b border-gray-200 pb-3 relative">
-              <Text className="text-sm text-gray-500">Name</Text>
-              <Text className="text-base font-medium mt-1 pr-8">{userData.fullName}</Text>
-              <EditButton onPress={() => router.push('/(onboarding)/personal-info')} />
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>Name</Text>
+              <Text style={styles.summaryValue}>{profileData?.name || 'Not set'}</Text>
+              <EditButton onPress={() => router.push('/(onboarding)/personal-info-simple?returnTo=profile-setup')} />
             </View>
 
-            <View className="border-b border-gray-200 pb-3 relative">
-              <Text className="text-sm text-gray-500">Username</Text>
-              <Text className="text-base font-medium mt-1 pr-8">@{userData.username}</Text>
-              <EditButton onPress={() => router.push('/(onboarding)/personal-info')} />
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>Username</Text>
+              <Text style={styles.summaryValue}>@{profileData?.username || 'Not set'}</Text>
+              <EditButton onPress={() => router.push('/(onboarding)/personal-info-simple?returnTo=profile-setup')} />
             </View>
 
-            {userData.phoneNumber && (
-              <View className="border-b border-gray-200 pb-3 relative">
-                <Text className="text-sm text-gray-500">Phone</Text>
-                <Text className="text-base font-medium mt-1 pr-8">
-                  {userData.phoneCountryCode} {userData.phoneNumber}
+            {profileData?.phone_number && (
+              <View style={styles.summaryItem}>
+                <Text style={styles.summaryLabel}>Phone</Text>
+                <Text style={styles.summaryValue}>
+                  {profileData?.phone_country_code || '+44'} {profileData?.phone_number}
                 </Text>
-                <EditButton onPress={() => router.push('/(onboarding)/personal-info')} />
+                <EditButton onPress={() => router.push('/(onboarding)/personal-info-simple?returnTo=profile-setup')} />
               </View>
             )}
 
-            <View className="border-b border-gray-200 pb-3 relative">
-              <Text className="text-sm text-gray-500">Password</Text>
-              <Text className="text-base font-medium mt-1 pr-8">••••••••</Text>
-              <EditButton onPress={() => router.push('/(onboarding)/password-creation')} />
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>Password</Text>
+              <Text style={styles.summaryValue}>••••••••</Text>
+              <EditButton onPress={() => router.push('/(onboarding)/password-creation?returnTo=profile-setup')} />
             </View>
 
-            <View className="border-b border-gray-200 pb-3 relative">
-              <Text className="text-sm text-gray-500">Gender</Text>
-              <Text className="text-base font-medium mt-1 pr-8">{userData.gender}</Text>
-              <EditButton onPress={() => router.push('/(onboarding)/size-preferences')} />
+            <View style={styles.summaryItem}>
+              <Text style={styles.summaryLabel}>Gender</Text>
+              <Text style={styles.summaryValue}>{profileData?.gender || 'Not set'}</Text>
+              <EditButton onPress={() => router.push('/(onboarding)/size-preferences-simple?returnTo=profile-setup')} />
             </View>
 
-            {userData.sizes && Object.keys(userData.sizes).length > 0 && (
-              <View className="space-y-2 relative">
-                <View className="flex-row items-center justify-between">
-                  <Text className="text-sm text-gray-500">Your Sizes</Text>
+            {profileData?.sizes && Object.keys(profileData.sizes).length > 0 && (
+              <View style={styles.sizesContainer}>
+                <View style={styles.sizesHeader}>
+                  <Text style={styles.summaryLabel}>Your Sizes</Text>
                   <TouchableOpacity
-                    onPress={() => router.push('/(onboarding)/size-preferences')}
-                    className="p-2"
+                    onPress={() => router.push('/(onboarding)/size-preferences-simple?returnTo=profile-setup')}
+                    style={styles.editButton}
                   >
                     <Pencil size={16} color="#8B5CF6" />
                   </TouchableOpacity>
                 </View>
-                <View className="bg-gray-50 rounded-lg p-3 space-y-2">
-                  {Object.entries(userData.sizes).slice(0, 3).map(([item, size]) => (
-                    <View key={item} className="flex-row justify-between">
-                      <Text className="text-sm text-gray-600">{item}</Text>
-                      <Text className="text-sm font-medium text-gray-900">{size}</Text>
+                <View style={styles.sizesBox}>
+                  {Object.entries(profileData.sizes).slice(0, 3).map(([item, size]) => (
+                    <View key={item} style={styles.sizeRow}>
+                      <Text style={styles.sizeItem}>{item}</Text>
+                      <Text style={styles.sizeValue}>{size}</Text>
                     </View>
                   ))}
-                  {Object.keys(userData.sizes).length > 3 && (
-                    <Text className="text-xs text-gray-500 text-center">
-                      +{Object.keys(userData.sizes).length - 3} more sizes
+                  {Object.keys(profileData.sizes).length > 3 && (
+                    <Text style={styles.moreSizes}>
+                      +{Object.keys(profileData.sizes).length - 3} more sizes
                     </Text>
                   )}
                 </View>
@@ -282,27 +367,27 @@ export default function ProfileSetupScreen() {
           </View>
 
           {/* Style Preference */}
-          <View className="space-y-4 mb-8">
-            <Text className="text-lg font-medium text-gray-900">Style Preference</Text>
-            <Text className="text-sm text-gray-500">
+          <View style={styles.section}>
+            <Text style={styles.sectionTitle}>Style Preference</Text>
+            <Text style={styles.sectionSubtitle}>
               Choose the style that best represents your fashion taste
             </Text>
             
-            <View className="space-y-3">
+            <View style={styles.styleOptions}>
               {STYLE_OPTIONS.map((style) => (
                 <TouchableOpacity
                   key={style}
                   onPress={() => setSelectedStyle(style)}
-                  className={`p-4 rounded-lg border-2 ${
-                    selectedStyle === style
-                      ? 'border-purple-500 bg-purple-50'
-                      : 'border-gray-200 bg-white'
-                  }`}
+                  style={[
+                    styles.styleOption,
+                    selectedStyle === style ? styles.styleOptionSelected : styles.styleOptionDefault
+                  ]}
                 >
-                  <View className="flex-row items-center justify-between">
-                    <Text className={`font-medium ${
-                      selectedStyle === style ? 'text-purple-700' : 'text-gray-900'
-                    }`}>
+                  <View style={styles.styleOptionContent}>
+                    <Text style={[
+                      styles.styleOptionText,
+                      selectedStyle === style ? styles.styleOptionTextSelected : styles.styleOptionTextDefault
+                    ]}>
                       {style}
                     </Text>
                     {selectedStyle === style && (
@@ -313,25 +398,229 @@ export default function ProfileSetupScreen() {
               ))}
             </View>
           </View>
-        </ScrollView>
+            </ScrollView>
 
-        {/* Bottom Button */}
-        <View className="p-4 bg-white border-t border-gray-200">
-          <TouchableOpacity
-            onPress={handleSubmit}
-            disabled={isSubmitting || !selectedStyle}
-            className={`py-3 rounded-md items-center ${
-              selectedStyle ? 'bg-purple-500' : 'bg-gray-200'
-            } ${isSubmitting ? 'opacity-50' : ''}`}
-          >
-            <Text className={`font-medium text-base ${
-              selectedStyle ? 'text-white' : 'text-gray-400'
-            }`}>
-              {isSubmitting ? 'Completing...' : 'Complete Profile'}
-            </Text>
-          </TouchableOpacity>
-        </View>
+            {/* Bottom Button */}
+            <View style={styles.bottomContainer}>
+              <TouchableOpacity
+                onPress={handleSubmit}
+                disabled={isSubmitting || !selectedStyle}
+                style={[
+                  styles.bottomButton,
+                  selectedStyle ? styles.bottomButtonActive : styles.bottomButtonInactive,
+                  isSubmitting && styles.bottomButtonDisabled
+                ]}
+              >
+                <Text style={[
+                  styles.bottomButtonText,
+                  selectedStyle ? styles.bottomButtonTextActive : styles.bottomButtonTextInactive
+                ]}>
+                  {isSubmitting ? 'Completing...' : 'Complete Profile'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </>
+        )}
       </View>
     </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#ffffff',
+  },
+  content: {
+    flex: 1,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: responsiveSize(24),
+    paddingVertical: responsiveSize(16),
+  },
+  backButton: {
+    padding: responsiveSize(8),
+  },
+  headerTitle: {
+    fontSize: responsiveSize(18),
+    fontWeight: '500',
+    color: '#111827',
+  },
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: responsiveSize(24),
+  },
+  photoSection: {
+    alignItems: 'center',
+    marginBottom: responsiveSize(32),
+  },
+  photoContainer: {
+    position: 'relative',
+  },
+  photoCircle: {
+    width: responsiveSize(96),
+    height: responsiveSize(96),
+    borderRadius: responsiveSize(48),
+    backgroundColor: '#F3F4F6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  photo: {
+    width: '100%',
+    height: '100%',
+  },
+  photoLabel: {
+    fontSize: responsiveSize(14),
+    color: '#6B7280',
+    marginTop: responsiveSize(8),
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  loadingText: {
+    fontSize: responsiveSize(16),
+    color: '#6B7280',
+    marginTop: responsiveSize(16),
+  },
+  section: {
+    marginBottom: responsiveSize(32),
+  },
+  sectionTitle: {
+    fontSize: responsiveSize(18),
+    fontWeight: '500',
+    color: '#111827',
+    marginBottom: responsiveSize(16),
+  },
+  sectionSubtitle: {
+    fontSize: responsiveSize(14),
+    color: '#6B7280',
+    marginBottom: responsiveSize(16),
+  },
+  summaryItem: {
+    borderBottomWidth: 1,
+    borderBottomColor: '#E5E7EB',
+    paddingBottom: responsiveSize(12),
+    marginBottom: responsiveSize(16),
+    position: 'relative',
+  },
+  summaryLabel: {
+    fontSize: responsiveSize(14),
+    color: '#6B7280',
+  },
+  summaryValue: {
+    fontSize: responsiveSize(16),
+    fontWeight: '500',
+    color: '#111827',
+    marginTop: responsiveSize(4),
+    paddingRight: responsiveSize(32),
+  },
+  editButton: {
+    position: 'absolute',
+    right: 0,
+    top: '50%',
+    padding: responsiveSize(8),
+    transform: [{ translateY: -responsiveSize(16) }],
+  },
+  sizesContainer: {
+    marginBottom: responsiveSize(16),
+  },
+  sizesHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: responsiveSize(8),
+  },
+  sizesBox: {
+    backgroundColor: '#F9FAFB',
+    borderRadius: responsiveSize(8),
+    padding: responsiveSize(12),
+  },
+  sizeRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: responsiveSize(8),
+  },
+  sizeItem: {
+    fontSize: responsiveSize(14),
+    color: '#4B5563',
+  },
+  sizeValue: {
+    fontSize: responsiveSize(14),
+    fontWeight: '500',
+    color: '#111827',
+  },
+  moreSizes: {
+    fontSize: responsiveSize(12),
+    color: '#6B7280',
+    textAlign: 'center',
+    marginTop: responsiveSize(4),
+  },
+  styleOptions: {
+    gap: responsiveSize(12),
+  },
+  styleOption: {
+    padding: responsiveSize(16),
+    borderRadius: responsiveSize(8),
+    borderWidth: 2,
+  },
+  styleOptionDefault: {
+    borderColor: '#E5E7EB',
+    backgroundColor: '#ffffff',
+  },
+  styleOptionSelected: {
+    borderColor: '#8B5CF6',
+    backgroundColor: '#F3F4F6',
+  },
+  styleOptionContent: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  styleOptionText: {
+    fontWeight: '500',
+  },
+  styleOptionTextDefault: {
+    color: '#111827',
+  },
+  styleOptionTextSelected: {
+    color: '#7C3AED',
+  },
+  bottomContainer: {
+    padding: responsiveSize(16),
+    backgroundColor: '#ffffff',
+    borderTopWidth: 1,
+    borderTopColor: '#E5E7EB',
+  },
+  bottomButton: {
+    paddingVertical: responsiveSize(12),
+    borderRadius: responsiveSize(8),
+    alignItems: 'center',
+  },
+  bottomButtonActive: {
+    backgroundColor: '#8B5CF6',
+  },
+  bottomButtonInactive: {
+    backgroundColor: '#E5E7EB',
+  },
+  bottomButtonDisabled: {
+    opacity: 0.5,
+  },
+  bottomButtonText: {
+    fontWeight: '500',
+    fontSize: responsiveSize(16),
+  },
+  bottomButtonTextActive: {
+    color: '#ffffff',
+  },
+  bottomButtonTextInactive: {
+    color: '#9CA3AF',
+  },
+});

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Stack, useRouter, usePathname } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { getUserById } from '../../constants/mockData';
@@ -10,7 +10,7 @@ export default function CreatorLayout() {
   const user = getUserById(id as string);
 
   // Handle initial routing based on user type
-  React.useEffect(() => {
+  useEffect(() => {
     if (!user || !id) return;
     
     const designerPath = `/(creator)/designer/${id}`;

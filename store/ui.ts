@@ -8,14 +8,17 @@ type OverlayKind = 'none' | 'comments' | 'share';
 interface UIState {
   activePostId: string | null;
   overlay: OverlayKind;
+  isVideosMuted: boolean; // Global mute state for all videos
   setActivePostId: (id: string | null) => void;
   openOverlay: (kind: OverlayKind, postId?: string | null) => void;
   closeOverlay: () => void;
+  toggleVideosMute: () => void; // Toggle global mute state
 }
 
 export const useUIStore = create<UIState>((set) => ({
   activePostId: null,
   overlay: 'none',
+  isVideosMuted: true, // Videos start muted by default
   
   setActivePostId: (id) => set({ activePostId: id }),
   
@@ -28,4 +31,8 @@ export const useUIStore = create<UIState>((set) => ({
     overlay: 'none', 
     activePostId: null 
   }),
+  
+  toggleVideosMute: () => set((state) => ({ 
+    isVideosMuted: !state.isVideosMuted 
+  })),
 }));

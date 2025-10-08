@@ -1,24 +1,28 @@
-﻿node_modules/
-dist/
-.DS_Store
+﻿# Security Configuration Files
+# These files contain sensitive data and should NEVER be committed
 
-# env
-.env
-.env.*
-*.env
+# Environment files with passwords
+.env.local
+.env.production.local
+.env.development.local
 
-# logs
-*.log
-logs
+# Security configuration
+config/security.local.ts
+config/security.local.js
+security.config.js
+admin.config.js
 
-# editor
-.vscode/
-.idea/
+# Data files
+data/persistent/
+backups/
+*.backup
+*.migration
 
-# system
-Thumbs.db
-.BIN/
+# Logs that might contain sensitive data
+logs/security.log
+logs/migration.log
 
-# expo
-.expo/
-.expo-shared/
+# Temporary security files
+temp-security.*
+.security-*
+admin-*.json

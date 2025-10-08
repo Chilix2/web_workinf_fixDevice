@@ -57,7 +57,7 @@ export default function HomePage() {
   const scrollY = useRef(new Animated.Value(0)).current;
   const lastScrollY = useRef(0);
   const contentOpacity = useRef(new Animated.Value(1)).current;
-  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  // Long press is now handled by the longPressGesture
   const startY = useRef<number>(0);
   
   // Reanimated shared values for TikTok-style transition
@@ -119,8 +119,25 @@ export default function HomePage() {
   const [regularPosts, setRegularPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   
+  // When index changes, check if new post is video and adjust view state
+  useEffect(() => {
+    const currentPost = regularPosts[currentIndex];
+    if (currentPost) {
+      const isVideoPost = currentPost.mediaType === 'video' || currentPost.pexelsVideoId;
+      if (isVideoPost && viewState === 'initial') {
+        // Videos should always be in fullscreen mode
+        setViewState('fullscreen');
+        transitionProgress.value = withSpring(1, {
+          damping: 20,
+          stiffness: 90,
+        });
+      }
+    }
+  }, [currentIndex, regularPosts, viewState]);
+  
   const flatListRef = useRef<FlatList>(null);
   const insets = useSafeAreaInsets();
+  const postCardRefs = useRef<{ [key: string]: any }>({});
 
   // Load posts from data provider
   useEffect(() => {
@@ -130,6 +147,16 @@ export default function HomePage() {
         const postsData = await getPosts();
         const filteredPosts = postsData.filter(post => !post.isStory);
         setRegularPosts(filteredPosts);
+        
+        // If the first post is a video, start in fullscreen mode
+        if (filteredPosts.length > 0) {
+          const firstPost = filteredPosts[0];
+          if (firstPost.mediaType === 'video' || firstPost.pexelsVideoId) {
+            // Videos should always be in fullscreen mode
+            setViewState('fullscreen');
+            transitionProgress.value = 1;
+          }
+        }
       } catch (error) {
         console.error('Failed to load posts:', error);
       } finally {
@@ -390,99 +417,166 @@ export default function HomePage() {
     }
   );
 
-  // Tap and long-press gesture handling
-  const handleTap = useCallback((x: number, y: number) => {
-    // Different tap behaviors based on view state
+  // Single tap gesture handling
+  const handleSingleTap = useCallback((x: number, y: number) => {
+    const currentPost = regularPosts[currentIndex];
+    const isVideoPost = currentPost && (currentPost.mediaType === 'video' || currentPost.pexelsVideoId);
+    
+    // For video posts, don't change view states - videos always stay in one state
+    if (isVideoPost) {
+      // For videos, only handle mute/unmute on tap
+      if (viewState === 'fullscreen' || viewState === 'initial') {
+        const screenThird = screenWidth / 3;
+        if (x > screenThird && x < screenThird * 2) {
+          // Center third - toggle mute
+          console.log('🔊 Toggle video mute for post:', currentPost.id);
+          const postCardRef = postCardRefs.current[currentPost.id];
+          if (postCardRef && postCardRef.toggleMute) {
+            postCardRef.toggleMute();
+          }
+        }
+      }
+      return; // Don't change view states for videos
+    }
+    
+    // Different tap behaviors based on view state (for images only)
     if (viewState === 'initial') {
       // In initial view, tap transitions to fullscreen
       transitionToFullscreen();
     } else if (viewState === 'fullscreen') {
-      // In fullscreen view, tap behavior depends on tap location
       const screenThird = screenWidth / 3;
       
-      if (x < screenThird) {
-        // Left third - go to previous post
-        if (currentIndex > 0 && flatListRef.current) {
-          flatListRef.current.scrollToIndex({
-            index: currentIndex - 1,
-            animated: true,
-          });
-        }
-      } else if (x > screenThird * 2) {
-        // Right third - go to next post
-        if (currentIndex < regularPosts.length - 1 && flatListRef.current) {
-          flatListRef.current.scrollToIndex({
-            index: currentIndex + 1,
-            animated: true,
-          });
-        }
-      } else {
-        // Middle third - toggle content visibility
-        if (viewState === 'fullscreen') {
-          transitionToContentOnly();
-        } else if (viewState === 'content-only') {
-          transitionBackToFullscreen();
+      if (x > screenThird && x < screenThird * 2) {
+        // Center third - different behavior for video vs image
+        const currentPost = regularPosts[currentIndex];
+        if (currentPost) {
+          if (currentPost.mediaType === 'video' || currentPost.pexelsVideoId) {
+            // Video: mute/unmute functionality - trigger via PostCard's toggleMute
+            console.log('🔊 Toggle video mute for post:', currentPost.id);
+            const postCardRef = postCardRefs.current[currentPost.id];
+            if (postCardRef && postCardRef.toggleMute) {
+              postCardRef.toggleMute();
+            }
+            // IMPORTANT: Return here to prevent any view state changes for videos
+            return;
+          } else {
+            // Image: single tap enters S2 (Instagram-style UI fade)
+            console.log('🖼️ Single tap on image - entering S2 (UI fade)');
+            transitionToContentOnly();
+          }
         }
       }
+      // Left and right thirds do nothing on single tap - navigation is via swipe up/down
+    } else if (viewState === 'content-only') {
+      // In S2, single tap exits back to S1 (fade UI back in)
+      console.log('↩️ Single tap in S2 - returning to S1');
+      transitionBackToFullscreen();
     }
-  }, [viewState, transitionToFullscreen, transitionToContentOnly, transitionBackToFullscreen, currentIndex, regularPosts.length]);
+  }, [viewState, transitionToFullscreen, transitionToContentOnly, transitionBackToFullscreen, currentIndex, regularPosts]);
+
+  // Double tap gesture handling for liking posts
+  const handleDoubleTap = useCallback((x: number, y: number) => {
+    const currentPost = regularPosts[currentIndex];
+    if (currentPost) {
+      // Double tap anywhere on video/image to like
+      console.log('❤️ Double tap to like post:', currentPost.id);
+      
+      // Trigger haptic feedback
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      
+      // TODO: Implement heart animation at tap location
+      // TODO: Call like API
+      handleUpvote(currentPost.id);
+      
+      // Show heart animation at tap location
+      // This would need to be implemented with an animated heart component
+    }
+  }, [currentIndex, regularPosts, handleUpvote]);
+
+  // Left swipe to profile handler
+  const handleLeftSwipeToProfile = useCallback(() => {
+    const currentPost = regularPosts[currentIndex];
+    if (currentPost) {
+      console.log('👤 Left swipe to profile for user:', currentPost.userId);
+      // Navigate to creator profile
+      handleUserPress(currentPost.userId);
+    }
+  }, [currentIndex, regularPosts, handleUserPress]);
   
-  // Long-press gesture handling
-  const handleLongPressStart = useCallback(() => {
-    if (viewState === 'fullscreen') {
-      longPressTimer.current = setTimeout(() => {
-        transitionToContentOnly();
-      }, 400); // 350-450ms long-press threshold
-    }
-  }, [viewState, transitionToContentOnly]);
+  // Long-press gesture handling is now done via the longPressGesture above
 
-  const handleLongPressEnd = useCallback(() => {
-    if (longPressTimer.current) {
-      clearTimeout(longPressTimer.current);
-      longPressTimer.current = null;
-    }
-    
-    if (viewState === 'content-only') {
-      // Brief hold before returning to fullscreen
-      setTimeout(() => {
-        transitionBackToFullscreen();
-      }, 400); // 300-600ms hold
-    }
-  }, [viewState, transitionBackToFullscreen]);
-
-  // Tap gesture for different behaviors based on view state
-  const tapGesture = Gesture.Tap()
+  // Single tap gesture for different behaviors based on view state
+  const singleTapGesture = Gesture.Tap()
+    .numberOfTaps(1)
+    .maxDuration(250)
     .onStart((event) => {
       // Only handle tap if not in the action button area (right side in fullscreen)
       if (viewState === 'fullscreen' && event.x > screenWidth - 80) {
         // Ignore taps in the action button area (right 80px)
         return;
       }
-      handleTap(event.x, event.y);
+      handleSingleTap(event.x, event.y);
     });
-    
-  // Swipe gestures for TikTok-style navigation
-  const swipeGesture = Gesture.Pan()
+
+  // Double tap gesture for liking posts
+  const doubleTapGesture = Gesture.Tap()
+    .numberOfTaps(2)
+    .maxDuration(300)
     .onStart((event) => {
-      // Disable swipe gestures in content-only view
-      if (viewState === 'content-only') {
+      // Double tap anywhere on video/image to like
+      handleDoubleTap(event.x, event.y);
+    });
+
+  // Long press gesture for videos to enter S2
+  const longPressGesture = Gesture.LongPress()
+    .minDuration(500) // 500ms to distinguish from single tap
+    .onStart((event) => {
+      // Only handle long press if not in the action button area
+      if (viewState === 'fullscreen' && event.x > screenWidth - 80) {
         return;
       }
-      // Track starting position for both S0->S1 and S1->S0 transitions
+      
+      // Only for videos in fullscreen view
+      if (viewState === 'fullscreen') {
+        const currentPost = regularPosts[currentIndex];
+        if (currentPost && (currentPost.mediaType === 'video' || currentPost.pexelsVideoId)) {
+          console.log('⏳ Long press on video - entering S2');
+          transitionToContentOnly();
+        }
+      }
+    });
+
+  // Pinch gesture for zoom (activates S2)
+  const pinchGesture = Gesture.Pinch()
+    .onStart((event) => {
+      // Pinch to zoom activates S2 for both images and videos
+      if (viewState === 'fullscreen') {
+        console.log('🔍 Pinch gesture detected - entering S2');
+        transitionToContentOnly();
+      }
+    })
+    .onUpdate((event) => {
+      // TODO: Implement actual zoom functionality
+      // For now, just entering S2 is sufficient
+    });
+    
+  // Swipe gestures for navigation and interactions
+  const swipeGesture = Gesture.Pan()
+    .onStart((event) => {
+      // Track starting position for all view states
       startY.current = event.y;
     })
     .onUpdate((event) => {
-      // Disable swipe gestures in content-only view
+      // Different behavior based on view state
       if (viewState === 'content-only') {
+        // In S2: Only allow horizontal swipes (left/right), no vertical
         return;
-      }
-      // Track swipe progress
-      if (viewState === 'initial' && event.translationY < 0) {
-        // Swiping up in initial view - prepare to transition to fullscreen
+      } else if (viewState === 'initial' && event.translationY < 0) {
+        // S0: Swiping up - prepare to transition to fullscreen
         const progress = Math.min(1, Math.abs(event.translationY) / (screenHeight * 0.15));
         // Could add visual feedback here based on progress
       } else if (viewState === 'fullscreen' && event.translationY > 0) {
-        // Swiping down in fullscreen - prepare to transition back to initial
+        // S1: Swiping down - prepare to transition back to initial
         const progress = Math.min(1, event.translationY / (screenHeight * 0.15));
         // Could add visual feedback here based on progress
       } else if (viewState === 'fullscreen' && 
@@ -494,26 +588,102 @@ export default function HomePage() {
       }
     })
     .onEnd((event) => {
-      // Disable swipe gestures in content-only view
+      const currentPost = regularPosts[currentIndex];
+      const isVideoPost = currentPost && (currentPost.mediaType === 'video' || currentPost.pexelsVideoId);
+      
+      // For video posts, only handle navigation swipes, not view state changes
+      if (isVideoPost) {
+        // Only allow vertical swipes for post navigation
+        if (Math.abs(event.translationY) > Math.abs(event.translationX)) {
+          if (event.translationY < -screenHeight * 0.1) {
+            // Swipe up: Next post
+            if (currentIndex < regularPosts.length - 1 && flatListRef.current) {
+              flatListRef.current.scrollToIndex({
+                index: currentIndex + 1,
+                animated: true,
+              });
+            }
+          } else if (event.translationY > screenHeight * 0.1) {
+            // Swipe down: Previous post
+            if (currentIndex > 0 && flatListRef.current) {
+              flatListRef.current.scrollToIndex({
+                index: currentIndex - 1,
+                animated: true,
+              });
+            }
+          }
+        }
+        return; // Don't change view states for videos
+      }
+      
+      // Handle gestures based on view state (for images only)
       if (viewState === 'content-only') {
+        // S2: Handle horizontal swipes only
+        if (Math.abs(event.translationX) > Math.abs(event.translationY)) {
+          // Horizontal swipe detected
+          if (event.translationX < -screenWidth * 0.2) {
+            // Left swipe: Go to creator profile
+            handleLeftSwipeToProfile();
+          } else if (event.translationX > screenWidth * 0.2) {
+            // Right swipe: Go back to S1 (fullscreen)
+            transitionBackToFullscreen();
+          }
+        }
         return;
       }
-      // Handle swipe up from initial view to fullscreen
+      
+      // S0: Handle vertical swipes for view transitions (images only)
       if (viewState === 'initial' && 
           event.translationY < -screenHeight * 0.1) { // Swiped up at least 10% of screen height
         transitionToFullscreen();
       }
-      // Handle swipe down from fullscreen to initial view
-      else if (viewState === 'fullscreen' && 
-               event.translationY > screenHeight * 0.1) { // Swiped down at least 10% of screen height
-        transitionToInitial();
-      }
-      // Handle iOS-style back gesture (left edge swipe right)
-      else if (viewState === 'fullscreen' && 
-          event.x < 50 && // Started from left edge
-          event.translationX > screenWidth * 0.3 && // Swiped right at least 30% of screen
-          Platform.OS !== 'web') {
-        transitionToInitial();
+      // S1: Handle both vertical and horizontal swipes
+      else if (viewState === 'fullscreen') {
+        // Check if it's primarily a vertical or horizontal swipe
+        const isVerticalSwipe = Math.abs(event.translationY) > Math.abs(event.translationX);
+        
+        if (isVerticalSwipe) {
+          // Vertical swipes: Post navigation
+          if (event.translationY < -screenHeight * 0.1) {
+            // Swipe up: Next post
+            if (currentIndex < regularPosts.length - 1 && flatListRef.current) {
+              flatListRef.current.scrollToIndex({
+                index: currentIndex + 1,
+                animated: true,
+              });
+            }
+          } else if (event.translationY > screenHeight * 0.1) {
+            // Swipe down: Previous post OR back to initial view if at first post
+            if (currentIndex > 0 && flatListRef.current) {
+              // Go to previous post
+              flatListRef.current.scrollToIndex({
+                index: currentIndex - 1,
+                animated: true,
+              });
+            } else {
+              // At first post, go back to initial view
+              transitionToInitial();
+            }
+          }
+        } else {
+          // Horizontal swipes: Profile navigation and back gestures
+          const currentPost = regularPosts[currentIndex];
+          const isVideoPost = currentPost && (currentPost.mediaType === 'video' || currentPost.pexelsVideoId);
+          
+          if (isVideoPost) {
+            // For videos, horizontal swipes do nothing - no view state changes or profile navigation
+            return;
+          }
+          
+          // For images only: Horizontal swipes
+          if (event.translationX < -screenWidth * 0.2) {
+            // Left swipe: Go to creator profile
+            handleLeftSwipeToProfile();
+          } else if (event.x < 50 && event.translationX > screenWidth * 0.3 && Platform.OS !== 'web') {
+            // iOS-style back gesture (left edge swipe right)
+            transitionToInitial();
+          }
+        }
       }
     });
 
@@ -537,6 +707,11 @@ export default function HomePage() {
         ]}
       >
         <PostCard
+          ref={(ref) => {
+            if (ref) {
+              postCardRefs.current[post.id] = ref;
+            }
+          }}
           post={post}
           user={user}
           onUserPress={() => handleUserPress(user.id)}
@@ -742,7 +917,12 @@ export default function HomePage() {
         </Reanimated.View>
       )}
 
-      <GestureDetector gesture={Gesture.Simultaneous(transitionGesture, tapGesture, swipeGesture)}>
+      <GestureDetector gesture={Gesture.Simultaneous(
+        transitionGesture, 
+        Gesture.Race(doubleTapGesture, longPressGesture, singleTapGesture), 
+        swipeGesture,
+        pinchGesture
+      )}>
         <Reanimated.View style={[styles.container, themeStyles.container, contentAnimatedStyle]}>
           {/* Close Button for Content-Only View */}
           {renderCloseButton()}

@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { View, Text, ScrollView, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Bell } from 'lucide-react-native';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
-import { users } from '../../constants/mockData';
+import { users, notifications } from '../../constants/mockData';
 import { dedupeBy } from '../../utils/dedupeUtils';
 import UserAvatar from './UserAvatar';
 import { AvatarSize } from '../../utils/avatarUtils';
 import StoryCreator from './StoryCreator';
 import { activeTheme } from '../../constants/themes';
 import { TIKTOK_LAYOUT, STORY_AVATAR_CONFIG } from '../../constants/tiktokLayout';
+import { useUser } from '../../hooks/useUser';
 
 type StoryBarProps = {
   onPressStory: (usernameOrId: string) => void;
@@ -39,6 +42,13 @@ const HORIZONTAL_PADDING = Math.max(0, (width - TOTAL_CONTENT_WIDTH) / 2);
 
 const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryListChange }) => {
   const [showStoryCreator, setShowStoryCreator] = useState(false);
+  const router = useRouter();
+  const { profile } = useUser();
+  
+  // Calculate notification count for current user
+  const notificationCount = useMemo(() => {
+    return notifications.filter(n => n.userId === 'user1').length;
+  }, []);
   
   // Get all story creators and apply deduplication
   const allStoryCreators = useMemo(() => {
@@ -132,8 +142,59 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
   return (
     <>
       <View style={styles.container}>
-        {/* "Yours" headline */}
-        <Text style={styles.headline}>Yours</Text>
+        {/* Header with "Yours" headline, notification bell, and profile icon */}
+        <View style={styles.header}>
+          <Text style={styles.headline}>Yours</Text>
+          <View style={styles.rightSection}>
+            {/* Notification Bell */}
+            <TouchableOpacity 
+              style={styles.notificationIconContainer}
+              onPress={() => router.push('/notifications')}
+              activeOpacity={0.7}
+            >
+              <View style={styles.bellIconContainer}>
+                <Bell size={18} color="#FFFFFF" strokeWidth={2} />
+                {/* Instagram-style counter for notifications - copied from inbox */}
+                {notificationCount > 0 && (
+                  <View style={styles.tabNotificationBadge}>
+                    <Text style={styles.tabNotificationText}>
+                      {notificationCount > 99 ? '99+' : notificationCount}
+                    </Text>
+                  </View>
+                )}
+              </View>
+            </TouchableOpacity>
+            
+            {/* Profile Icon */}
+            <TouchableOpacity 
+              style={styles.profileIconContainer}
+              onPress={() => router.push('/(tabs)/your-profile')}
+              activeOpacity={0.7}
+            >
+              <UserAvatar
+                user={{
+                  id: 'user1',
+                  username: 'current_user',
+                  name: 'Current User',
+                  avatar: currentUser?.avatar || 'https://images.immediate.co.uk/production/volatile/sites/3/2021/10/Squid-Game-smile-61e4ab0.jpg',
+                  bio: '',
+                  quote: '',
+                  followerCount: 0,
+                  followingCount: 0,
+                  postCount: 0,
+                  isCurrentUser: true,
+                  isDesigner: false,
+                  dcPoints: 0,
+                  impressions: 0,
+                  isAd: false,
+                }}
+                size={28}
+                showUsername={false}
+                showStoryRing={false}
+              />
+            </TouchableOpacity>
+          </View>
+        </View>
         
         <ScrollView
           horizontal={true}
@@ -210,13 +271,68 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     justifyContent: 'flex-start', // Align content to top
   },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    marginBottom: 8,
+  },
   headline: {
     fontSize: 24, // Increased TikTok font size
     fontWeight: '700', // Bold weight to match TikTok
     fontFamily: 'Gotham Rounded Medium', // TikTok font
     color: '#FFFFFF', // White text on black background
-    textAlign: 'center', // Center aligned like TikTok
-    marginBottom: 8,
+    textAlign: 'center', // Center aligned like TikTok (restored)
+    flex: 1,
+  },
+  rightSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  notificationIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  bellIconContainer: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  profileIconContainer: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  // Copied exactly from InboxScreen tabNotificationBadge
+  tabNotificationBadge: {
+    position: 'absolute',
+    top: -8,
+    right: -8,
+    minWidth: 18,
+    height: 18,
+    borderRadius: 9,
+    backgroundColor: '#FF3B30',
+    borderWidth: 1,
+    borderColor: 'white',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 4,
+  },
+  // Copied exactly from InboxScreen tabNotificationText
+  tabNotificationText: {
+    color: 'white',
+    fontSize: 10,
+    fontWeight: '600',
+    textAlign: 'center',
   },
   scrollViewStyle: {
     backgroundColor: '#000000',

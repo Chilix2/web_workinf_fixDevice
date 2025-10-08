@@ -1,11 +1,20 @@
 /**
- * Pexels API Integration for Videos
+ * Enhanced Pexels API Integration for Videos & Images
  * Get your free API key from: https://www.pexels.com/api/
  */
 
-// Pexels API Key - now configured!
-const PEXELS_API_KEY = 'iDs1kZdMkbkaEwvtejEcDRLshP6c7YvgIS8bJ6K5t5t8ll050A4vTvZW';
-const PEXELS_BASE_URL = 'https://api.pexels.com/videos';
+import { APP_CONFIG } from '../lib/config';
+
+// Pexels API Key - configured via environment variables
+const PEXELS_API_KEY = APP_CONFIG.api.pexelsApiKey || 'lqaGAHcvTs4cD6JFGezXOWr2ct97l8CjqgZjeL2bhrE72o72ckKwPfnT';
+const PEXELS_VIDEOS_URL = 'https://api.pexels.com/videos';
+const PEXELS_PHOTOS_URL = 'https://api.pexels.com/v1';
+
+// Headers for API requests
+const getHeaders = () => ({
+  'Authorization': PEXELS_API_KEY,
+  'Content-Type': 'application/json',
+});
 
 export interface PexelsVideo {
   id: number;
@@ -32,6 +41,29 @@ export interface PexelsVideo {
   }>;
 }
 
+export interface PexelsPhoto {
+  id: number;
+  width: number;
+  height: number;
+  url: string;
+  photographer: string;
+  photographer_url: string;
+  photographer_id: number;
+  avg_color: string;
+  src: {
+    original: string;
+    large2x: string;
+    large: string;
+    medium: string;
+    small: string;
+    portrait: string;
+    landscape: string;
+    tiny: string;
+  };
+  liked: boolean;
+  alt: string;
+}
+
 export interface PexelsVideoResponse {
   page: number;
   per_page: number;
@@ -39,6 +71,168 @@ export interface PexelsVideoResponse {
   url: string;
   videos: PexelsVideo[];
 }
+
+export interface PexelsPhotoResponse {
+  page: number;
+  per_page: number;
+  total_results: number;
+  photos: PexelsPhoto[];
+}
+
+/**
+ * Enhanced content detection - determines if content should be video or image
+ */
+export interface ContentInfo {
+  id: string;
+  type: 'video' | 'image';
+  pexelsId?: number;
+  url: string;
+  thumbnailUrl?: string;
+  aspectRatio: number;
+  quality: 'high' | 'medium' | 'low';
+  source: 'pexels_video' | 'pexels_photo' | 'direct_url';
+}
+
+/**
+ * Smart content detection - analyzes URL/ID to determine the best content type
+ */
+export const analyzeContent = async (identifier: string | number): Promise<ContentInfo> => {
+  // If it's a number, assume it's a Pexels ID - try photo first as most IDs in mock data are photos
+  if (typeof identifier === 'number' || /^\d+$/.test(identifier.toString())) {
+    const pexelsId = typeof identifier === 'number' ? identifier : parseInt(identifier.toString());
+    
+    try {
+      // Try to fetch as photo first (most common in our mock data)
+      const photo = await getPexelsPhoto(pexelsId);
+      return {
+        id: `pexels_photo_${pexelsId}`,
+        type: 'image',
+        pexelsId,
+        url: photo.src.large,
+        thumbnailUrl: photo.src.medium,
+        aspectRatio: photo.width / photo.height,
+        quality: 'high',
+        source: 'pexels_photo'
+      };
+    } catch (photoError) {
+      // If photo fetch fails, try as video
+      try {
+        const video = await getPexelsVideo(pexelsId);
+        return {
+          id: `pexels_video_${pexelsId}`,
+          type: 'video',
+          pexelsId,
+          url: getBestVideoUrl(video),
+          thumbnailUrl: getVideoThumbnail(video),
+          aspectRatio: video.width / video.height,
+          quality: 'high',
+          source: 'pexels_video'
+        };
+      } catch (videoError) {
+        // If both fail, return a fallback using the original URL pattern
+        console.warn(`⚠️ Failed to fetch Pexels content ${pexelsId}, using fallback image`);
+        return {
+          id: `pexels_fallback_${pexelsId}`,
+          type: 'image',
+          pexelsId,
+          url: `https://images.pexels.com/photos/${pexelsId}/pexels-photo-${pexelsId}.jpeg?auto=compress&cs=tinysrgb&w=400&h=600&fit=crop`,
+          thumbnailUrl: `https://images.pexels.com/photos/${pexelsId}/pexels-photo-${pexelsId}.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop`,
+          aspectRatio: 400 / 600,
+          quality: 'medium',
+          source: 'pexels_fallback'
+        };
+      }
+    }
+  }
+  
+  // If it's a URL, analyze the URL pattern
+  if (typeof identifier === 'string') {
+    // Pexels video URL pattern
+    if (identifier.includes('pexels.com/video') || identifier.includes('videos.pexels.com')) {
+      const videoIdMatch = identifier.match(/(\d+)/);
+      if (videoIdMatch) {
+        return analyzeContent(parseInt(videoIdMatch[1]));
+      }
+    }
+    
+    // Pexels photo URL pattern
+    if (identifier.includes('pexels.com/photo') || identifier.includes('images.pexels.com')) {
+      const photoIdMatch = identifier.match(/(\d+)/);
+      if (photoIdMatch) {
+        return analyzeContent(parseInt(photoIdMatch[1]));
+      }
+    }
+    
+    // Video file extensions
+    if (/\.(mp4|mov|webm|m4v|avi|mkv)(\?|$)/i.test(identifier)) {
+      return {
+        id: `direct_video_${Date.now()}`,
+        type: 'video',
+        url: identifier,
+        aspectRatio: 16/9, // Default assumption
+        quality: 'medium',
+        source: 'direct_url'
+      };
+    }
+    
+    // Image file extensions or general URLs
+    return {
+      id: `direct_image_${Date.now()}`,
+      type: 'image',
+      url: identifier,
+      aspectRatio: 4/3, // Default assumption
+      quality: 'medium',
+      source: 'direct_url'
+    };
+  }
+  
+  // Fallback
+  throw new Error(`Unable to analyze content: ${identifier}`);
+};
+
+/**
+ * Get a specific video by ID from Pexels
+ */
+export const getPexelsVideo = async (videoId: number): Promise<PexelsVideo> => {
+  try {
+    const response = await fetch(`${PEXELS_VIDEOS_URL}/videos/${videoId}`, {
+      headers: getHeaders(),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Pexels Video API error: ${response.status} - ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    console.log(`✅ Fetched Pexels video ${videoId}:`, data.width + 'x' + data.height, `${data.duration}s`);
+    return data;
+  } catch (error) {
+    console.error(`❌ Error fetching Pexels video ${videoId}:`, error);
+    throw error;
+  }
+};
+
+/**
+ * Get a specific photo by ID from Pexels
+ */
+export const getPexelsPhoto = async (photoId: number): Promise<PexelsPhoto> => {
+  try {
+    const response = await fetch(`${PEXELS_PHOTOS_URL}/photos/${photoId}`, {
+      headers: getHeaders(),
+    });
+
+    if (!response.ok) {
+      throw new Error(`Pexels Photo API error: ${response.status} - ${response.statusText}`);
+    }
+
+    const data = await response.json();
+    console.log(`✅ Fetched Pexels photo ${photoId}:`, data.width + 'x' + data.height);
+    return data;
+  } catch (error) {
+    console.error(`❌ Error fetching Pexels photo ${photoId}:`, error);
+    throw error;
+  }
+};
 
 /**
  * Search for fashion videos on Pexels
@@ -50,43 +244,50 @@ export const searchFashionVideos = async (
 ): Promise<PexelsVideoResponse> => {
   try {
     const response = await fetch(
-      `${PEXELS_BASE_URL}/search?query=${encodeURIComponent(query)}&per_page=${perPage}&page=${page}`,
+      `${PEXELS_VIDEOS_URL}/search?query=${encodeURIComponent(query)}&per_page=${perPage}&page=${page}`,
       {
-        headers: {
-          'Authorization': PEXELS_API_KEY,
-        },
+        headers: getHeaders(),
       }
     );
 
     if (!response.ok) {
-      throw new Error(`Pexels API error: ${response.status}`);
+      throw new Error(`Pexels Video Search API error: ${response.status} - ${response.statusText}`);
     }
 
-    return await response.json();
+    const data = await response.json();
+    console.log(`✅ Searched Pexels videos for "${query}": ${data.total_results} results`);
+    return data;
   } catch (error) {
-    console.error('Error fetching Pexels videos:', error);
+    console.error('❌ Error searching Pexels videos:', error);
     throw error;
   }
 };
 
 /**
- * Get a specific video by ID
+ * Search for fashion photos on Pexels
  */
-export const getPexelsVideo = async (videoId: number): Promise<PexelsVideo> => {
+export const searchFashionPhotos = async (
+  query: string = 'fashion',
+  perPage: number = 10,
+  page: number = 1
+): Promise<PexelsPhotoResponse> => {
   try {
-    const response = await fetch(`${PEXELS_BASE_URL}/videos/${videoId}`, {
-      headers: {
-        'Authorization': PEXELS_API_KEY,
-      },
-    });
+    const response = await fetch(
+      `${PEXELS_PHOTOS_URL}/search?query=${encodeURIComponent(query)}&per_page=${perPage}&page=${page}`,
+      {
+        headers: getHeaders(),
+      }
+    );
 
     if (!response.ok) {
-      throw new Error(`Pexels API error: ${response.status}`);
+      throw new Error(`Pexels Photo Search API error: ${response.status} - ${response.statusText}`);
     }
 
-    return await response.json();
+    const data = await response.json();
+    console.log(`✅ Searched Pexels photos for "${query}": ${data.total_results} results`);
+    return data;
   } catch (error) {
-    console.error('Error fetching Pexels video:', error);
+    console.error('❌ Error searching Pexels photos:', error);
     throw error;
   }
 };

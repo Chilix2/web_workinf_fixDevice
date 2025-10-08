@@ -35,7 +35,8 @@ export interface User {
   id: string;
   username: string;
   avatar: string;
-  name: string;
+  name: string; // Brand display name (what users see)
+  realName?: string; // Real name (backend only for designers)
   bio: string;
   quote: string;
   followerCount: number;
@@ -800,7 +801,7 @@ const rawStories: Post[] = [
 ];
 
 // Generate users from posts and stories
-const dresscodes = ['Streetwear', 'Avant-garde', 'Casual', 'Minimalist', 'Vintage', 'Bohemian', 'Athleisure', 'Formal'];
+const dresscodes = ['Streetwear', 'Avant-garde', 'Casual', 'Minimalist', 'Vintage', 'Athleisure', 'Formal', 'Event/Party'];
 
 // Additional designer profiles with unique clothing styles (20 designers total)
 const additionalDesigners = [
@@ -826,13 +827,13 @@ const additionalDesigners = [
   },
   {
     id: 'd_rock_star',
-    username: 'rockstar_attire',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face',
-    name: 'RockStar Attire',
-    bio: 'Bold, edgy designs for the rebellious spirit',
-    quote: 'Rock the world with style 🎸',
-    specialty: 'Rock',
-    dresscode: 'Avant-garde',
+    username: 'vintage_rockstar',
+    avatar: 'https://images.pexels.com/photos/3056057/pexels-photo-3056057.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop&crop=face',
+    name: 'Vintage Rockstar',
+    bio: 'Classic rock-inspired vintage fashion with rebellious edge',
+    quote: 'Rock the vintage world with timeless style 🎸',
+    specialty: 'Vintage Rock',
+    dresscode: 'Vintage',
   },
   {
     id: 'd_vintage_retro',
@@ -855,15 +856,80 @@ const additionalDesigners = [
     dresscode: 'Athleisure',
   },
   {
-    id: 'd_bohemian_free',
-    username: 'bohovibe_bohemian',
+    id: 'd_party_celebration',
+    username: 'sparkle_fizz',
     avatar: 'https://images.unsplash.com/photo-1494790108755-2616b612b786?w=150&h=150&fit=crop&crop=face',
-    name: 'BohoVibe Bohemian',
-    bio: 'Free-spirited bohemian fashion',
-    quote: 'Freedom in every thread 🌿',
-    specialty: 'Bohemian',
-    dresscode: 'Bohemian',
+    name: 'Sparkle & Fizz',
+    bio: 'Party fashion that makes every celebration unforgettable ✨',
+    quote: 'Life is a party, dress like it! 🎉',
+    specialty: 'Party Fashion',
+    dresscode: 'Event/Party',
   },
+  {
+    id: 'd_cocktail_glam',
+    username: 'bubbly_chic',
+    avatar: 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=150&h=150&fit=crop&crop=face',
+    name: 'Bubbly Chic',
+    bio: 'Glamorous cocktail dresses and event wear for the modern woman 🍸',
+    quote: 'Elegance is the only beauty that never fades ✨',
+    specialty: 'Cocktail Fashion',
+    dresscode: 'Event/Party',
+  },
+  {
+    id: 'd_night_out_chic',
+    username: 'midnight_muse',
+    avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=face',
+    name: 'Midnight Muse',
+    bio: 'Chic and sophisticated styles for unforgettable nights out 🌙',
+    quote: 'Dress like you own the night 🌟',
+    specialty: 'Night Out Fashion',
+    dresscode: 'Event/Party',
+  },
+  {
+    id: 'd_festive_couture',
+    username: 'confetti_couture',
+    avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=150&h=150&fit=crop&crop=face',
+    name: 'Confetti Couture',
+    bio: 'Couture designs for weddings, galas, and special celebrations 💎',
+    quote: 'Every event deserves couture perfection 👑',
+    specialty: 'Event Couture',
+    dresscode: 'Event/Party',
+  },
+  
+  // ============= SET 3.0 DESIGNERS (Blank for now) =============
+  {
+    id: 'd_blank_301',
+    username: 'blank_designer_301',
+    avatar: 'https://images.unsplash.com/photo-1494790108755-2616b612b786?w=150&h=150&fit=crop&crop=face',
+    name: 'Blank Designer 3.0.1',
+    bio: 'Placeholder designer for Set 3.0.1 layout',
+    quote: 'Coming soon...',
+    specialty: 'To be determined',
+    dresscode: 'Minimalist',
+  },
+  {
+    id: 'd_blank_302',
+    username: 'blank_designer_302',
+    avatar: 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=150&h=150&fit=crop&crop=face',
+    name: 'Blank Designer 3.0.2',
+    bio: 'Placeholder designer for Set 3.0.2 layout',
+    quote: 'Coming soon...',
+    specialty: 'To be determined',
+    dresscode: 'Minimalist',
+  },
+  
+  // ============= SET 5.0 DESIGNER (Blank for now) =============
+  {
+    id: 'd_blank_50',
+    username: 'blank_designer_50',
+    avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=150&h=150&fit=crop&crop=face',
+    name: 'Blank Designer 5.0',
+    bio: 'Placeholder designer for Set 5.0 layout',
+    quote: 'Coming soon...',
+    specialty: 'To be determined',
+    dresscode: 'Minimalist',
+  },
+  
   {
     id: 'd_formal_elegant',
     username: 'elegantform_formal',
@@ -976,13 +1042,13 @@ const additionalDesigners = [
   },
   {
     id: 'd_creative_artistic',
-    username: 'creativefash_artistic',
-    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face',
-    name: 'CreativeFash Artistic',
-    bio: 'Artistic fashion for creative expression',
-    quote: 'Express yourself through fashion 🎭',
-    specialty: 'Creative',
-    dresscode: 'Avant-garde',
+    username: 'retro_creative',
+    avatar: 'https://images.pexels.com/photos/3491940/pexels-photo-3491940.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop&crop=face',
+    name: 'Retro Creative',
+    bio: 'Artistic retro fashion blending creativity with vintage aesthetics',
+    quote: 'Express your creativity through timeless vintage art 🎭',
+    specialty: 'Retro Creative',
+    dresscode: 'Vintage',
   },
   {
     id: 'd_high_fashion',
@@ -1071,6 +1137,79 @@ export const users: User[] = [
     isCurrentUser: true, // Add missing isCurrentUser property
     dresscode: 'Streetwear',
   },
+  // HARDCODED DESIGNER USERS FOR SEARCH FEED SETS
+  {
+    id: 'd_couture_elena',
+    username: 'couture_elena',
+    avatar: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=150&h=150&fit=crop&crop=face',
+    name: 'Couture Elena', // Brand display name (what users see)
+    realName: 'Elena Rossi', // Real name (backend only)
+    bio: 'Haute Couture Designer • Milan Fashion Week Regular • Creating timeless elegance ✨',
+    quote: 'Fashion is art you can wear every day',
+    followerCount: 45000,
+    followingCount: 280,
+    postCount: 186,
+    dcPoints: 28500,
+    isDesigner: true,
+    impressions: 850000,
+    isAd: false,
+    isCurrentUser: false,
+    dresscode: 'Haute Couture',
+  },
+  {
+    id: 'd_atelier_marco',
+    username: 'atelier_marco',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=150&h=150&fit=crop&crop=face',
+    name: 'Atelier Marco', // Brand display name (what users see)
+    realName: 'Marco Valentino', // Real name (backend only)
+    bio: 'Sustainable Fashion Pioneer • Eco-Friendly Materials • Making fashion green 🌿',
+    quote: 'Sustainability is the new luxury',
+    followerCount: 32000,
+    followingCount: 420,
+    postCount: 124,
+    dcPoints: 19800,
+    isDesigner: true,
+    impressions: 620000,
+    isAd: false,
+    isCurrentUser: false,
+    dresscode: 'Sustainable',
+  },
+  {
+    id: 'd_avant_garde_zara',
+    username: 'avant_garde_zara',
+    avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=150&h=150&fit=crop&crop=face',
+    name: 'Avant-garde Zara', // Brand display name (what users see)
+    realName: 'Zara Kim', // Real name (backend only)
+    bio: 'Avant-garde Designer • Tokyo Street Fashion • Pushing boundaries daily 🎨',
+    quote: 'Fashion should disturb the comfortable',
+    followerCount: 38000,
+    followingCount: 195,
+    postCount: 215,
+    dcPoints: 24300,
+    isDesigner: true,
+    impressions: 720000,
+    isAd: false,
+    isCurrentUser: false,
+    dresscode: 'Avant-garde',
+  },
+  {
+    id: 'd_vintage_luna',
+    username: 'vintage_luna',
+    avatar: 'https://images.pexels.com/photos/6109671/pexels-photo-6109671.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop&crop=face',
+    name: 'Luna Vintage', // Brand display name (what users see)
+    realName: 'Luna Martinez', // Real name (backend only)
+    bio: 'Vintage Fashion Curator • Retro Revival Expert • Bringing classic style to modern times 🌙',
+    quote: 'Vintage never goes out of style',
+    followerCount: 28000,
+    followingCount: 315,
+    postCount: 156,
+    dcPoints: 22100,
+    isDesigner: true,
+    impressions: 680000,
+    isAd: false,
+    isCurrentUser: false,
+    dresscode: 'Vintage',
+  },
   // Add all 50 story creators as main app users (30 users + 20 designers)
   ...storyCreatorsAsUsers,
   // Keep legacy users for backwards compatibility with existing posts/stories
@@ -1122,47 +1261,189 @@ const rawComments: Comment[] = [
 
 // Notifications data
 export const notifications = [
+  // Recent notifications (last hour)
   {
     id: 'notif1',
     userId: 'user1',
     relatedUserIds: ['u_style_maven', 'u_urban_chic'],
     content: 'liked your post about autumn vibes',
-    createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+    createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
   },
   {
     id: 'notif2',
     userId: 'user1',
     relatedUserIds: ['u_trendy_alex'],
     content: 'started following you',
-    createdAt: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+    createdAt: new Date(Date.now() - 1000 * 60 * 25).toISOString(),
   },
   {
     id: 'notif3',
     userId: 'user1',
-    relatedUserIds: ['u_boho_belle', 'u_vintage_vibes', 'u_elegant_sophia'],
-    content: 'commented: "Amazing style inspiration!"',
-    createdAt: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
+    relatedUserIds: ['u_boho_belle'],
+    content: 'shared your post to their story',
+    createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
   },
   {
     id: 'notif4',
     userId: 'user1',
     relatedUserIds: ['u_street_style_sam'],
-    content: 'mentioned you in their story',
-    createdAt: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
+    content: 'tagged you in a photo',
+    createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
   },
   {
     id: 'notif5',
     userId: 'user1',
-    relatedUserIds: ['u_color_pop_maya', 'u_casual_king'],
-    content: 'liked your comment on street style post',
-    createdAt: new Date(Date.now() - 1000 * 60 * 720).toISOString(),
+    relatedUserIds: ['u_fashionista_emma'],
+    content: 'sent you a direct message',
+    createdAt: new Date(Date.now() - 1000 * 60 * 55).toISOString(),
   },
+
+  // Earlier today (2-6 hours ago)
   {
     id: 'notif6',
     userId: 'user1',
-    relatedUserIds: ['u_fashionista_emma'],
-    content: 'started following you',
+    relatedUserIds: ['u_vintage_vibes', 'u_elegant_sophia', 'u_color_pop_maya'],
+    content: 'commented: "Amazing style inspiration!"',
+    createdAt: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+  },
+  {
+    id: 'notif7',
+    userId: 'user1',
+    relatedUserIds: ['u_casual_king'],
+    content: 'requested to collaborate on a challenge',
+    createdAt: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
+  },
+  {
+    id: 'notif8',
+    userId: 'user1',
+    relatedUserIds: ['u_minimalist_mike'],
+    content: 'voted for your outfit in the style battle',
+    createdAt: new Date(Date.now() - 1000 * 60 * 210).toISOString(),
+  },
+  {
+    id: 'notif9',
+    userId: 'user1',
+    relatedUserIds: ['u_boho_belle', 'u_street_style_sam'],
+    content: 'saved your post to their collection',
+    createdAt: new Date(Date.now() - 1000 * 60 * 240).toISOString(),
+  },
+  {
+    id: 'notif10',
+    userId: 'user1',
+    relatedUserIds: ['u_trendy_alex'],
+    content: 'mentioned you in their story',
+    createdAt: new Date(Date.now() - 1000 * 60 * 300).toISOString(),
+  },
+  {
+    id: 'notif11',
+    userId: 'user1',
+    relatedUserIds: ['u_urban_chic'],
+    content: 'invited you to join a fashion challenge',
+    createdAt: new Date(Date.now() - 1000 * 60 * 330).toISOString(),
+  },
+
+  // Yesterday
+  {
+    id: 'notif12',
+    userId: 'user1',
+    relatedUserIds: ['u_style_maven', 'u_fashionista_emma', 'u_vintage_vibes'],
+    content: 'liked your comment on trending styles',
+    createdAt: new Date(Date.now() - 1000 * 60 * 480).toISOString(),
+  },
+  {
+    id: 'notif13',
+    userId: 'user1',
+    relatedUserIds: ['u_elegant_sophia'],
+    content: 'featured your outfit in their weekly roundup',
+    createdAt: new Date(Date.now() - 1000 * 60 * 600).toISOString(),
+  },
+  {
+    id: 'notif14',
+    userId: 'user1',
+    relatedUserIds: ['u_color_pop_maya'],
+    content: 'reposted your story',
+    createdAt: new Date(Date.now() - 1000 * 60 * 720).toISOString(),
+  },
+  {
+    id: 'notif15',
+    userId: 'user1',
+    relatedUserIds: ['u_casual_king', 'u_minimalist_mike'],
+    content: 'joined your live styling session',
+    createdAt: new Date(Date.now() - 1000 * 60 * 840).toISOString(),
+  },
+  {
+    id: 'notif16',
+    userId: 'user1',
+    relatedUserIds: ['u_boho_belle'],
+    content: 'purchased an item from your closet sale',
+    createdAt: new Date(Date.now() - 1000 * 60 * 960).toISOString(),
+  },
+
+  // This week
+  {
+    id: 'notif17',
+    userId: 'user1',
+    relatedUserIds: ['u_street_style_sam'],
+    content: 'nominated you for Style Influencer of the Week',
+    createdAt: new Date(Date.now() - 1000 * 60 * 1200).toISOString(),
+  },
+  {
+    id: 'notif18',
+    userId: 'user1',
+    relatedUserIds: ['u_trendy_alex', 'u_urban_chic'],
+    content: 'added your post to their favorites',
     createdAt: new Date(Date.now() - 1000 * 60 * 1440).toISOString(),
+  },
+  {
+    id: 'notif19',
+    userId: 'user1',
+    relatedUserIds: ['u_fashionista_emma'],
+    content: 'created a lookbook inspired by your style',
+    createdAt: new Date(Date.now() - 1000 * 60 * 1680).toISOString(),
+  },
+  {
+    id: 'notif20',
+    userId: 'user1',
+    relatedUserIds: ['u_vintage_vibes', 'u_elegant_sophia', 'u_color_pop_maya', 'u_casual_king'],
+    content: 'participated in your style challenge',
+    createdAt: new Date(Date.now() - 1000 * 60 * 1920).toISOString(),
+  },
+  {
+    id: 'notif21',
+    userId: 'user1',
+    relatedUserIds: ['u_minimalist_mike'],
+    content: 'subscribed to your styling tips',
+    createdAt: new Date(Date.now() - 1000 * 60 * 2160).toISOString(),
+  },
+
+  // Older notifications
+  {
+    id: 'notif22',
+    userId: 'user1',
+    relatedUserIds: ['u_boho_belle', 'u_street_style_sam'],
+    content: 'won the sustainable fashion challenge you created',
+    createdAt: new Date(Date.now() - 1000 * 60 * 2880).toISOString(),
+  },
+  {
+    id: 'notif23',
+    userId: 'user1',
+    relatedUserIds: ['u_style_maven'],
+    content: 'recommended your profile to their followers',
+    createdAt: new Date(Date.now() - 1000 * 60 * 3600).toISOString(),
+  },
+  {
+    id: 'notif24',
+    userId: 'user1',
+    relatedUserIds: ['u_trendy_alex', 'u_urban_chic', 'u_fashionista_emma'],
+    content: 'celebrated your 1000 followers milestone',
+    createdAt: new Date(Date.now() - 1000 * 60 * 4320).toISOString(),
+  },
+  {
+    id: 'notif25',
+    userId: 'user1',
+    relatedUserIds: ['u_elegant_sophia'],
+    content: 'gifted you premium styling tools',
+    createdAt: new Date(Date.now() - 1000 * 60 * 5040).toISOString(),
   },
 ];
 
@@ -1331,6 +1612,349 @@ export const messages = [
     receiverId: 'u_luxury_luna',
     content: 'Thank you Luna! I believe in quality over quantity. A well-made piece lasts forever',
     createdAt: new Date(Date.now() - 1000 * 60 * 355).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 8: Trendy Alex - Video Post Discussion (Postcard 3)
+  {
+    id: 'msg20',
+    senderId: 'u_trendy_alex',
+    receiverId: 'user1',
+    content: 'OMG that mirror moment video is EVERYTHING! ✨ The way you check the fit is so satisfying',
+    createdAt: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg21',
+    senderId: 'user1',
+    receiverId: 'u_trendy_alex',
+    content: 'Right?! There\'s something so therapeutic about finding that perfect fit moment 🪞✨',
+    createdAt: new Date(Date.now() - 1000 * 60 * 18).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg22',
+    senderId: 'u_trendy_alex',
+    receiverId: 'user1',
+    content: 'I literally do this every morning! What\'s your secret to knowing when an outfit is THE one?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 15).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg23',
+    senderId: 'user1',
+    receiverId: 'u_trendy_alex',
+    content: 'It\'s all about that confidence boost! When you feel like you can conquer the world in it 💪',
+    createdAt: new Date(Date.now() - 1000 * 60 * 12).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 9: Style Maven - Video Styling Tips
+  {
+    id: 'msg24',
+    senderId: 'u_style_maven',
+    receiverId: 'user1',
+    content: 'Your fitting video is pure fashion gold! 🏆 Do you have any mirror check tips?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 25).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg25',
+    senderId: 'user1',
+    receiverId: 'u_style_maven',
+    content: 'Always check from different angles! Front, side, and back views tell the whole story 📐',
+    createdAt: new Date(Date.now() - 1000 * 60 * 22).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg26',
+    senderId: 'u_style_maven',
+    receiverId: 'user1',
+    content: 'Genius! I never thought about the back view. Your attention to detail is incredible 👏',
+    createdAt: new Date(Date.now() - 1000 * 60 * 20).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 10: Urban Chic - Mirror Moment Discussion
+  {
+    id: 'msg27',
+    senderId: 'u_urban_chic',
+    receiverId: 'user1',
+    content: 'That mirror moment video hit different! 🔥 The confidence in your eyes says it all',
+    createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg28',
+    senderId: 'user1',
+    receiverId: 'u_urban_chic',
+    content: 'Thank you! There\'s something magical about that moment when everything just clicks ✨',
+    createdAt: new Date(Date.now() - 1000 * 60 * 28).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg29',
+    senderId: 'u_urban_chic',
+    receiverId: 'user1',
+    content: 'Exactly! It\'s like the outfit chooses you, not the other way around. Pure fashion magic ✨',
+    createdAt: new Date(Date.now() - 1000 * 60 * 25).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 11: Boho Belle - Fitting Room Vibes
+  {
+    id: 'msg30',
+    senderId: 'u_boho_belle',
+    receiverId: 'user1',
+    content: 'Your fitting video gives me all the good vibes! 🌸 How do you stay so calm in fitting rooms?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg31',
+    senderId: 'user1',
+    receiverId: 'u_boho_belle',
+    content: 'I treat it like a fashion adventure! Every piece is a new possibility to discover 🌟',
+    createdAt: new Date(Date.now() - 1000 * 60 * 32).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg32',
+    senderId: 'u_boho_belle',
+    receiverId: 'user1',
+    content: 'I love that mindset! You\'ve inspired me to embrace the fitting room as my fashion playground 🎪',
+    createdAt: new Date(Date.now() - 1000 * 60 * 30).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 12: Sustainable Sara - Video Content Appreciation
+  {
+    id: 'msg33',
+    senderId: 'u_sustainable_sara',
+    receiverId: 'user1',
+    content: 'Your mirror moment video is so authentic! 💚 It\'s refreshing to see real fashion moments',
+    createdAt: new Date(Date.now() - 1000 * 60 * 40).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg34',
+    senderId: 'user1',
+    receiverId: 'u_sustainable_sara',
+    content: 'Thank you Sara! I believe in showing the real process - the good, the bad, and the perfect fits!',
+    createdAt: new Date(Date.now() - 1000 * 60 * 37).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg35',
+    senderId: 'u_sustainable_sara',
+    receiverId: 'user1',
+    content: 'That\'s what makes your content so relatable! Keep being authentic 💫',
+    createdAt: new Date(Date.now() - 1000 * 60 * 35).toISOString(),
+    isRead: true,
+  },
+
+  // Additional comprehensive chat conversations
+  // Private Chat 13: Chic Sophia - Fashion Advice
+  {
+    id: 'msg36',
+    senderId: 'u_chic_sophia',
+    receiverId: 'user1',
+    content: 'Hey! I saw your casual Friday post and I\'m obsessed! 👔 Where did you find that blazer?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 50).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg37',
+    senderId: 'user1',
+    receiverId: 'u_chic_sophia',
+    content: 'Thank you! It\'s from a local boutique downtown. They have amazing workwear pieces!',
+    createdAt: new Date(Date.now() - 1000 * 60 * 45).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg38',
+    senderId: 'u_chic_sophia',
+    receiverId: 'user1',
+    content: 'Perfect! I\'ve been looking for professional pieces that don\'t feel stuffy. What\'s the boutique called?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 42).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg39',
+    senderId: 'user1',
+    receiverId: 'u_chic_sophia',
+    content: 'It\'s called "Modern Professional" on 5th Street. They specialize in contemporary workwear! 💼',
+    createdAt: new Date(Date.now() - 1000 * 60 * 40).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 14: Boho Belle - Festival Fashion
+  {
+    id: 'msg40',
+    senderId: 'u_boho_belle',
+    receiverId: 'user1',
+    content: 'Your boho dress post is giving me major festival vibes! 🌸 Any tips for festival styling?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 65).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg41',
+    senderId: 'user1',
+    receiverId: 'u_boho_belle',
+    content: 'Yes! Layers are key - you never know if it\'ll be hot or cold. And comfortable shoes are a must!',
+    createdAt: new Date(Date.now() - 1000 * 60 * 60).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg42',
+    senderId: 'u_boho_belle',
+    receiverId: 'user1',
+    content: 'Smart! What about accessories? I always struggle with what to bring vs what to leave at home',
+    createdAt: new Date(Date.now() - 1000 * 60 * 58).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg43',
+    senderId: 'user1',
+    receiverId: 'u_boho_belle',
+    content: 'Crossbody bags are lifesavers! And statement jewelry that you don\'t mind getting a bit dusty 🎪✨',
+    createdAt: new Date(Date.now() - 1000 * 60 * 55).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 15: Tech Wear Tom - Innovation Discussion
+  {
+    id: 'msg44',
+    senderId: 'u_tech_wear_tom',
+    receiverId: 'user1',
+    content: 'I\'ve been experimenting with smart fabrics lately! Have you tried any temperature-regulating materials?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 80).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg45',
+    senderId: 'user1',
+    receiverId: 'u_tech_wear_tom',
+    content: 'That sounds fascinating! I haven\'t tried them yet but I\'m really interested in sustainable tech wear',
+    createdAt: new Date(Date.now() - 1000 * 60 * 75).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg46',
+    senderId: 'u_tech_wear_tom',
+    receiverId: 'user1',
+    content: 'There\'s this amazing brand doing recycled tech fabrics! I can send you some links if you\'re interested 🔗',
+    createdAt: new Date(Date.now() - 1000 * 60 * 72).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg47',
+    senderId: 'user1',
+    receiverId: 'u_tech_wear_tom',
+    content: 'Yes please! I\'m always looking for innovative sustainable options. The future of fashion is so exciting! 🚀',
+    createdAt: new Date(Date.now() - 1000 * 60 * 70).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 16: Luxury Luna - Investment Pieces
+  {
+    id: 'msg48',
+    senderId: 'u_luxury_luna',
+    receiverId: 'user1',
+    content: 'I\'ve been building a capsule wardrobe and your posts are so inspiring! 💎 What\'s your approach to investment pieces?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 95).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg49',
+    senderId: 'user1',
+    receiverId: 'u_luxury_luna',
+    content: 'I focus on timeless pieces that work across seasons! A good coat, quality basics, and one statement piece per category',
+    createdAt: new Date(Date.now() - 1000 * 60 * 90).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg50',
+    senderId: 'u_luxury_luna',
+    receiverId: 'user1',
+    content: 'That\'s such a smart strategy! How do you decide what\'s worth the splurge vs what to save on?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 87).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg51',
+    senderId: 'user1',
+    receiverId: 'u_luxury_luna',
+    content: 'I splurge on things I wear constantly - shoes, outerwear, and bags. Trendy pieces I get more affordable versions! 👜',
+    createdAt: new Date(Date.now() - 1000 * 60 * 85).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 17: Vintage Vibes - Thrift Finds
+  {
+    id: 'msg52',
+    senderId: 'u_vintage_vibes',
+    receiverId: 'user1',
+    content: 'Found the most incredible 90s blazer at the thrift store today! 🛍️ Your thrifting tips really helped!',
+    createdAt: new Date(Date.now() - 1000 * 60 * 110).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg53',
+    senderId: 'user1',
+    receiverId: 'u_vintage_vibes',
+    content: 'Amazing! I love a good thrift find. The 90s blazers are having such a moment right now ✨',
+    createdAt: new Date(Date.now() - 1000 * 60 * 105).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg54',
+    senderId: 'u_vintage_vibes',
+    receiverId: 'user1',
+    content: 'Right? And it was only $15! Do you have any styling tips for oversized blazers?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 102).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg55',
+    senderId: 'user1',
+    receiverId: 'u_vintage_vibes',
+    content: 'Try cinching it with a belt, or wear it open over fitted pieces. Rolling the sleeves adds a casual touch too! 🎯',
+    createdAt: new Date(Date.now() - 1000 * 60 * 100).toISOString(),
+    isRead: true,
+  },
+
+  // Private Chat 18: Street Style Sam - Urban Fashion
+  {
+    id: 'msg56',
+    senderId: 'u_street_style_sam',
+    receiverId: 'user1',
+    content: 'Your street style game is unmatched! 🔥 I\'m trying to develop my own urban aesthetic. Any advice?',
+    createdAt: new Date(Date.now() - 1000 * 60 * 125).toISOString(),
+    isRead: false,
+  },
+  {
+    id: 'msg57',
+    senderId: 'user1',
+    receiverId: 'u_street_style_sam',
+    content: 'Thank you! I think street style is all about confidence and mixing unexpected pieces together',
+    createdAt: new Date(Date.now() - 1000 * 60 * 120).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg58',
+    senderId: 'u_street_style_sam',
+    receiverId: 'user1',
+    content: 'That makes sense! I\'ve been playing with proportions lately - oversized tops with fitted bottoms',
+    createdAt: new Date(Date.now() - 1000 * 60 * 117).toISOString(),
+    isRead: true,
+  },
+  {
+    id: 'msg59',
+    senderId: 'user1',
+    receiverId: 'u_street_style_sam',
+    content: 'Perfect! And don\'t forget accessories - they can completely transform a basic outfit into something special 🎨',
+    createdAt: new Date(Date.now() - 1000 * 60 * 115).toISOString(),
     isRead: true,
   },
 ];

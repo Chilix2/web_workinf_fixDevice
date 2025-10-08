@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -72,7 +72,7 @@ export function CommentSection({ postId, onClose, onUserPress, onTypingChange }:
     notifyTyping(typing);
   }, [kbInset, isTyping, onTypingChange]);
 
-  const onHeaderLayout = React.useCallback((e) => {
+  const onHeaderLayout = useCallback((e) => {
     setHeaderHeight(e.nativeEvent.layout.height);
   }, []);
 

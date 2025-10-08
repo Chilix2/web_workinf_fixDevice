@@ -1,0 +1,445 @@
+# Home Feed Implementation Tickets
+# Priority: P0 (Critical), P1 (High), P2 (Medium), P3 (Low)
+# Status: pending, in_progress, completed, cancelled
+# Estimated: 1-5 days per ticket
+
+tickets:
+  - id: "HOME-001"
+    title: "Implement Enhanced Video Autoplay System"
+    priority: "P0"
+    status: "pending"
+    estimated_days: 3
+    goal: "Implement intelligent video autoplay with visibility thresholds and performance optimization"
+    files_to_touch:
+      - "components/ui/PostCard.tsx"
+      - "app/(tabs)/home.tsx"
+      - "hooks/useVideoAutoplay.ts"
+      - "utils/videoUtils.ts"
+    acceptance_criteria:
+      - "Videos autoplay when 50% visible (configurable threshold)"
+      - "Videos pause when offscreen or app backgrounded"
+      - "Smooth transitions between play/pause states"
+      - "Performance impact < 5% on scroll FPS"
+      - "Feature flag: VIDEO_AUTOPLAY_V2"
+    implementation_notes: |
+      - Create useVideoAutoplay hook with IntersectionObserver
+      - Add visibility tracking to PostCard
+      - Implement aggressive preloading for next 3 videos
+      - Add performance monitoring for video operations
+    dependencies: []
+    testing_notes: |
+      - Test autoplay behavior on different devices
+      - Verify performance with 50+ videos in feed
+      - Test background/foreground transitions
+      - Validate memory usage stays under 150MB
+
+  - id: "HOME-002"
+    title: "Add DC Vote System with MOQ Progress"
+    priority: "P0"
+    status: "pending"
+    estimated_days: 4
+    goal: "Implement DC coin voting system with MOQ progress tracking and visual feedback"
+    files_to_touch:
+      - "components/ui/PostCard.tsx"
+      - "components/ui/MOQProgressBar.tsx"
+      - "hooks/useDCVoting.ts"
+      - "lib/data-provider.ts"
+      - "store/ui.ts"
+    acceptance_criteria:
+      - "DC vote button with cost display"
+      - "MOQ progress bar (purple → green)"
+      - "Real-time progress updates"
+      - "Vote cost increases with progress"
+      - "Feature flag: DC_VOTING_V1"
+    implementation_notes: |
+      - Create MOQProgressBar component with animated progress
+      - Add DC balance display to PostCard
+      - Implement vote cost calculation logic
+      - Add optimistic updates for immediate feedback
+    dependencies: ["HOME-001"]
+    testing_notes: |
+      - Test vote cost calculation accuracy
+      - Verify progress bar animations
+      - Test with different MOQ targets
+      - Validate DC balance updates
+
+  - id: "HOME-003"
+    title: "Implement Challenge Card System"
+    priority: "P1"
+    status: "pending"
+    estimated_days: 3
+    goal: "Add challenge cards to feed with F1-style design and participation tracking"
+    files_to_touch:
+      - "components/ui/ChallengeCard.tsx"
+      - "components/ui/ChallengeProgress.tsx"
+      - "hooks/useChallenges.ts"
+      - "constants/mockData.ts"
+      - "lib/data-provider.ts"
+    acceptance_criteria:
+      - "F1-style challenge card design"
+      - "Progress tracking for participants"
+      - "Reward display and claiming"
+      - "Challenge participation flow"
+      - "Feature flag: CHALLENGE_CARDS_V1"
+    implementation_notes: |
+      - Create ChallengeCard component with F1 styling
+      - Add challenge progress tracking
+      - Implement reward system
+      - Add challenge participation flow
+    dependencies: []
+    testing_notes: |
+      - Test challenge card rendering
+      - Verify progress tracking accuracy
+      - Test reward claiming flow
+      - Validate challenge participation
+
+  - id: "HOME-004"
+    title: "Enhance StoryBar with Notch Fill"
+    priority: "P1"
+    status: "pending"
+    estimated_days: 2
+    goal: "Improve StoryBar design with notch fill and better story management"
+    files_to_touch:
+      - "components/ui/StoryBar.tsx"
+      - "components/ui/MiniStoryBar.tsx"
+      - "hooks/useStories.ts"
+      - "constants/tiktokLayout.ts"
+    acceptance_criteria:
+      - "Notch fill design for S0 state"
+      - "Smooth transitions between S0 and S1"
+      - "Story ring animations"
+      - "Better story loading states"
+      - "Feature flag: STORY_BAR_V2"
+    implementation_notes: |
+      - Update StoryBar design with notch fill
+      - Add story ring animations
+      - Improve loading states
+      - Add story management hooks
+    dependencies: []
+    testing_notes: |
+      - Test notch fill on different devices
+      - Verify story ring animations
+      - Test loading states
+      - Validate transitions
+
+  - id: "HOME-005"
+    title: "Add Double-Tap Like Animation"
+    priority: "P1"
+    status: "pending"
+    estimated_days: 2
+    goal: "Implement TikTok-style double-tap like with heart animation"
+    files_to_touch:
+      - "components/ui/PostCard.tsx"
+      - "components/ui/LikeAnimation.tsx"
+      - "hooks/useLikeAnimation.ts"
+      - "app/(tabs)/home.tsx"
+    acceptance_criteria:
+      - "Double-tap gesture detection"
+      - "Heart animation on double-tap"
+      - "Like state persistence"
+      - "Smooth animation performance"
+      - "Feature flag: DOUBLE_TAP_LIKE_V1"
+    implementation_notes: |
+      - Create LikeAnimation component
+      - Add double-tap gesture handling
+      - Implement heart animation with particles
+      - Add like state management
+    dependencies: ["HOME-001"]
+    testing_notes: |
+      - Test double-tap gesture accuracy
+      - Verify heart animation smoothness
+      - Test like state persistence
+      - Validate performance impact
+
+  - id: "HOME-006"
+    title: "Implement Content Blend Algorithm"
+    priority: "P1"
+    status: "pending"
+    estimated_days: 3
+    goal: "Create intelligent content blending for diverse feed experience"
+    files_to_touch:
+      - "hooks/useContentBlend.ts"
+      - "lib/data-provider.ts"
+      - "constants/mockData.ts"
+      - "app/(tabs)/home.tsx"
+    acceptance_criteria: |
+      - "70% regular posts, 10% challenges, 10% designer promos, 10% community wins"
+      - "Intelligent content ordering"
+      - "A/B testing support"
+      - "Performance optimization"
+      - "Feature flag: CONTENT_BLEND_V1"
+    implementation_notes: |
+      - Create content blend algorithm
+      - Add A/B testing support
+      - Implement intelligent ordering
+      - Add performance optimization
+    dependencies: ["HOME-002", "HOME-003"]
+    testing_notes: |
+      - Test content blend ratios
+      - Verify A/B testing functionality
+      - Test performance with large datasets
+      - Validate content diversity
+
+  - id: "HOME-007"
+    title: "Add Performance Monitoring"
+    priority: "P1"
+    status: "pending"
+    estimated_days: 2
+    goal: "Implement comprehensive performance monitoring for feed"
+    files_to_touch:
+      - "utils/performanceMonitor.ts"
+      - "hooks/usePerformance.ts"
+      - "app/(tabs)/home.tsx"
+      - "components/ui/PostCard.tsx"
+    acceptance_criteria: |
+      - "FPS monitoring"
+      - "Memory usage tracking"
+      - "Load time measurement"
+      - "Performance alerts"
+      - "Feature flag: PERFORMANCE_MONITORING_V1"
+    implementation_notes: |
+      - Create performance monitoring utilities
+      - Add FPS and memory tracking
+      - Implement load time measurement
+      - Add performance alerts
+    dependencies: []
+    testing_notes: |
+      - Test performance monitoring accuracy
+      - Verify alert system
+      - Test on different devices
+      - Validate performance impact
+
+  - id: "HOME-008"
+    title: "Implement Offline Support"
+    priority: "P2"
+    status: "pending"
+    estimated_days: 3
+    goal: "Add offline support with cached content and sync"
+    files_to_touch:
+      - "lib/offlineManager.ts"
+      - "hooks/useOffline.ts"
+      - "lib/data-provider.ts"
+      - "app/(tabs)/home.tsx"
+    acceptance_criteria: |
+      - "Offline content caching"
+      - "Sync when online"
+      - "Offline indicator"
+      - "Graceful degradation"
+      - "Feature flag: OFFLINE_SUPPORT_V1"
+    implementation_notes: |
+      - Create offline manager
+      - Add content caching
+      - Implement sync mechanism
+      - Add offline indicator
+    dependencies: ["HOME-001"]
+    testing_notes: |
+      - Test offline functionality
+      - Verify sync mechanism
+      - Test offline indicator
+      - Validate graceful degradation
+
+  - id: "HOME-009"
+    title: "Add Accessibility Features"
+    priority: "P2"
+    status: "pending"
+    estimated_days: 2
+    goal: "Implement comprehensive accessibility features for feed"
+    files_to_touch:
+      - "components/ui/PostCard.tsx"
+      - "components/ui/StoryBar.tsx"
+      - "app/(tabs)/home.tsx"
+      - "utils/accessibility.ts"
+    acceptance_criteria: |
+      - "Screen reader support"
+      - "Keyboard navigation"
+      - "High contrast mode"
+      - "Voice over support"
+      - "Feature flag: ACCESSIBILITY_V1"
+    implementation_notes: |
+      - Add screen reader support
+      - Implement keyboard navigation
+      - Add high contrast mode
+      - Add voice over support
+    dependencies: []
+    testing_notes: |
+      - Test with screen readers
+      - Verify keyboard navigation
+      - Test high contrast mode
+      - Validate voice over support
+
+  - id: "HOME-010"
+    title: "Implement Analytics Tracking"
+    priority: "P2"
+    status: "pending"
+    estimated_days: 3
+    goal: "Add comprehensive analytics tracking for feed interactions"
+    files_to_touch:
+      - "lib/analytics.ts"
+      - "hooks/useAnalytics.ts"
+      - "app/(tabs)/home.tsx"
+      - "components/ui/PostCard.tsx"
+    acceptance_criteria: |
+      - "Event tracking for all interactions"
+      - "Performance metrics"
+      - "User behavior tracking"
+      - "A/B testing support"
+      - "Feature flag: ANALYTICS_V1"
+    implementation_notes: |
+      - Create analytics service
+      - Add event tracking
+      - Implement performance metrics
+      - Add A/B testing support
+    dependencies: ["HOME-007"]
+    testing_notes: |
+      - Test event tracking accuracy
+      - Verify performance metrics
+      - Test A/B testing functionality
+      - Validate data privacy compliance
+
+  - id: "HOME-011"
+    title: "Add Error Handling & Recovery"
+    priority: "P2"
+    status: "pending"
+    estimated_days: 2
+    goal: "Implement robust error handling and recovery mechanisms"
+    files_to_touch:
+      - "components/ui/ErrorBoundary.tsx"
+      - "hooks/useErrorRecovery.ts"
+      - "app/(tabs)/home.tsx"
+      - "utils/errorHandler.ts"
+    acceptance_criteria: |
+      - "Error boundaries for components"
+      - "Graceful error recovery"
+      - "User-friendly error messages"
+      - "Error reporting"
+      - "Feature flag: ERROR_HANDLING_V1"
+    implementation_notes: |
+      - Create error boundary components
+      - Add error recovery hooks
+      - Implement user-friendly error messages
+      - Add error reporting
+    dependencies: []
+    testing_notes: |
+      - Test error boundary functionality
+      - Verify error recovery
+      - Test error message display
+      - Validate error reporting
+
+  - id: "HOME-012"
+    title: "Implement Content Prefetching"
+    priority: "P3"
+    status: "pending"
+    estimated_days: 2
+    goal: "Add intelligent content prefetching for smooth scrolling"
+    files_to_touch:
+      - "hooks/useContentPrefetch.ts"
+      - "lib/data-provider.ts"
+      - "app/(tabs)/home.tsx"
+      - "utils/prefetchManager.ts"
+    acceptance_criteria: |
+      - "Prefetch next 3-5 posts"
+      - "Smart prefetching based on scroll direction"
+      - "Memory-efficient prefetching"
+      - "Network-aware prefetching"
+      - "Feature flag: CONTENT_PREFETCH_V1"
+    implementation_notes: |
+      - Create prefetch manager
+      - Add smart prefetching logic
+      - Implement memory management
+      - Add network awareness
+    dependencies: ["HOME-001"]
+    testing_notes: |
+      - Test prefetching accuracy
+      - Verify memory efficiency
+      - Test network awareness
+      - Validate performance impact
+
+  - id: "HOME-013"
+    title: "Add Skeleton Loading States"
+    priority: "P3"
+    status: "pending"
+    estimated_days: 1
+    goal: "Implement skeleton loading states for better perceived performance"
+    files_to_touch:
+      - "components/ui/SkeletonLoader.tsx"
+      - "components/ui/PostCardSkeleton.tsx"
+      - "app/(tabs)/home.tsx"
+      - "hooks/useSkeletonLoading.ts"
+    acceptance_criteria: |
+      - "Skeleton for PostCard"
+      - "Skeleton for StoryBar"
+      - "Smooth loading transitions"
+      - "Configurable skeleton styles"
+      - "Feature flag: SKELETON_LOADING_V1"
+    implementation_notes: |
+      - Create skeleton components
+      - Add loading state management
+      - Implement smooth transitions
+      - Add configurable styles
+    dependencies: []
+    testing_notes: |
+      - Test skeleton rendering
+      - Verify loading transitions
+      - Test different skeleton styles
+      - Validate performance impact
+
+  - id: "HOME-014"
+    title: "Implement Feed Customization"
+    priority: "P3"
+    status: "pending"
+    estimated_days: 3
+    goal: "Add user customization options for feed experience"
+    files_to_touch:
+      - "components/ui/FeedSettings.tsx"
+      - "hooks/useFeedCustomization.ts"
+      - "store/ui.ts"
+      - "app/(tabs)/home.tsx"
+    acceptance_criteria: |
+      - "Content type preferences"
+      - "Autoplay settings"
+      - "Notification preferences"
+      - "Layout customization"
+      - "Feature flag: FEED_CUSTOMIZATION_V1"
+    implementation_notes: |
+      - Create feed settings component
+      - Add customization hooks
+      - Implement preference storage
+      - Add layout customization
+    dependencies: ["HOME-006"]
+    testing_notes: |
+      - Test customization options
+      - Verify preference persistence
+      - Test layout customization
+      - Validate user experience
+
+---
+
+# Implementation Guidelines
+
+## Development Workflow
+1. **Feature Flags**: All features must be behind feature flags
+2. **Testing**: Each ticket requires unit and integration tests
+3. **Performance**: Monitor performance impact of each change
+4. **Accessibility**: Ensure all features are accessible
+5. **Documentation**: Update documentation for each change
+
+## Code Quality Standards
+- **TypeScript**: Strict type checking enabled
+- **ESLint**: Follow project ESLint rules
+- **Prettier**: Use Prettier for code formatting
+- **Testing**: Minimum 80% code coverage
+- **Performance**: No regression in performance metrics
+
+## Deployment Strategy
+1. **Feature Flags**: Deploy with flags disabled
+2. **Gradual Rollout**: Enable for 10% → 50% → 100%
+3. **Monitoring**: Monitor key metrics during rollout
+4. **Rollback**: Quick rollback capability if issues arise
+
+## Success Metrics
+- **Engagement**: 15%+ engagement rate
+- **Performance**: <1.2s time to first playable frame
+- **Retention**: 70%+ 7-day retention
+- **User Satisfaction**: 4.5+ rating
+- **Commerce**: $0.50+ revenue per user
+

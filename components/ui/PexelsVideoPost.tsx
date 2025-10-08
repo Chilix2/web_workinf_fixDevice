@@ -6,6 +6,7 @@ import { getPexelsVideo, getBestVideoUrl, getVideoThumbnail, PexelsVideo } from 
 import { analyzeVideoForRendering, ViewState } from '../../utils/videoUtils';
 import { screenWidth, screenHeight, responsiveSizes } from '../../utils/screenUtils';
 import { TIKTOK_LAYOUT } from '../../constants/tiktokLayout';
+import { useUIStore } from '../../store/ui';
 
 interface PexelsVideoPostProps {
   videoId: number;
@@ -26,6 +27,9 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>('');
   const [renderingAnalysis, setRenderingAnalysis] = useState<any>(null);
+  
+  // Use global mute state from UI store
+  const { isVideosMuted } = useUIStore();
 
   // Web-specific CSS override to completely remove React Native Web interference
   useEffect(() => {
@@ -89,8 +93,7 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
         setLoading(true);
         setError('');
         
-        console.log('🔄 LOADING video with PRE-ANALYSIS STRATEGY - ID:', videoId);
-        console.log('🔄 FORCE RELOAD - Cache cleared for video:', videoId);
+        console.log('🔄 AGGRESSIVE LOADING video for immediate playback - ID:', videoId);
         console.log('🔄 Current viewState:', viewState);
         console.log('🔄 Component isActive:', isActive);
         
@@ -98,7 +101,7 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
         const bestUrl = getBestVideoUrl(pexelsVideo);
         const thumbnail = getVideoThumbnail(pexelsVideo);
         
-        console.log('📹 FETCHED VIDEO DATA:');
+        console.log('📹 FETCHED VIDEO DATA FOR IMMEDIATE PLAYBACK:');
         console.log('  - Video ID:', videoId);
         console.log('  - Video dimensions:', pexelsVideo.width, 'x', pexelsVideo.height);
         console.log('  - Video URL:', bestUrl);
@@ -113,30 +116,33 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
         console.error('❌ Error details:', JSON.stringify(err, null, 2));
         const errorMessage = err instanceof Error ? err.message : 'Unknown error';
         setError('Failed to load video: ' + errorMessage);
-        Alert.alert('Video Error', 'Could not load video from Pexels. Error: ' + errorMessage);
+        // Don't show alert for better UX, just log the error
+        console.error('Video Error: Could not load video from Pexels. Error: ' + errorMessage);
       } finally {
         setLoading(false);
       }
     };
 
+    // Load immediately, don't wait for viewState changes
     loadVideo();
-  }, [videoId, viewState]); // Force reload when viewState changes too
+  }, [videoId]); // Only reload when videoId changes, not viewState
 
-  // Recalculate rendering analysis when viewState changes
+  // Calculate rendering analysis when video loads (view state independent)
   useEffect(() => {
     if (video) {
       // PRE-ANALYSIS: Analyze video dimensions vs container for optimal rendering
+      // Use 'fullscreen' as default for consistent analysis across all view states
       const analysis = analyzeVideoForRendering(
         video.width,
         video.height,
-        viewState as ViewState,
+        'fullscreen' as ViewState, // Use consistent analysis for all view states
         screenWidth,
         screenHeight,
         responsiveSizes.tabBarHeight,
         TIKTOK_LAYOUT.postCard.visibleHeight
       );
       
-      console.log('🎯 PRE-ANALYSIS for viewState:', viewState);
+      console.log('🎯 VIEW-STATE-INDEPENDENT ANALYSIS');
       console.log(`  📐 Video: ${video.width}x${video.height}`);
       console.log(`  📱 Container: ${analysis.container.width}x${analysis.container.height}`);
       console.log(`  🎯 Strategy: ${analysis.strategy.resizeMode.toUpperCase()} ${analysis.strategy.useBlurBackdrop ? '+ blur backdrop' : ''}`);
@@ -144,7 +150,7 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
       
       setRenderingAnalysis(analysis);
     }
-  }, [video, viewState]);
+  }, [video]); // Removed viewState dependency
 
   if (loading) {
     return (
@@ -185,7 +191,11 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
 
   return (
     <View 
-      style={style}
+      style={[
+        style,
+        // Ensure overflow is hidden to clip the video properly
+        { overflow: 'hidden' }
+      ]}
       // Add CSS class for web-specific overrides
       {...(Platform.OS === 'web' && { className: 'pexels-video-container pexels-video-override' })}
     >
@@ -204,8 +214,15 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
         source={{ uri: videoUrl }}
         style={[
           styles.video,
-          // Use static positioning to avoid conflict with parent absolute positioning
-          {
+          // For 9:16 videos in square containers, show center 9x9 portion
+          video && video.height > video.width && (video.width/video.height) < 0.6 && style?.aspectRatio === 1 ? {
+            width: '100%',
+            height: '185%', // Increased to ensure full 374px coverage
+            position: 'absolute' as any,
+            top: '-42.5%', // Center vertically: -(185-100)/2
+            left: 0,
+            transform: [{ scale: 1.02 }], // Slight scale to ensure edges reach 374px
+          } : {
             width: '100%',
             height: '100%',
           }
@@ -218,14 +235,31 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
               try {
                 const videoElement = (ref as any)?.getVideoElement?.() || (ref as any)?._nativeTag;
                 if (videoElement && videoElement.style) {
-                  videoElement.style.position = 'static';
-                  videoElement.style.top = 'unset';
-                  videoElement.style.left = 'unset';
-                  videoElement.style.right = 'unset';
-                  videoElement.style.bottom = 'unset';
-                  videoElement.style.width = '100%';
-                  videoElement.style.height = '100%';
-                  videoElement.style.objectFit = 'contain';
+                  // Check if this is a 9:16 video in a square container
+                  const isVerticalInSquare = video && video.height > video.width && 
+                    (video.width/video.height) < 0.6 && style?.aspectRatio === 1;
+                  
+                  if (isVerticalInSquare) {
+                    // For 9:16 videos, scale and position to show center square
+                    videoElement.style.position = 'absolute';
+                    videoElement.style.width = '102%'; // Slight increase to reach 374px edges
+                    videoElement.style.height = '185%'; // Height to maintain aspect ratio
+                    videoElement.style.top = '-42.5%'; // Center vertically
+                    videoElement.style.left = '-1%'; // Center horizontally with the extra width
+                    videoElement.style.objectFit = 'cover';
+                    videoElement.style.transform = 'none';
+                  } else {
+                    // Default behavior for other aspect ratios
+                    videoElement.style.position = 'static';
+                    videoElement.style.top = 'unset';
+                    videoElement.style.left = 'unset';
+                    videoElement.style.right = 'unset';
+                    videoElement.style.bottom = 'unset';
+                    videoElement.style.width = '100%';
+                    videoElement.style.height = '100%';
+                    videoElement.style.objectFit = 'cover';
+                    videoElement.style.transform = 'none';
+                  }
                   videoElement.style.margin = '0';
                   videoElement.style.padding = '0';
                   videoElement.style.border = 'none';
@@ -237,11 +271,21 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
             }, 100);
           }
         }}
-        shouldPlay={isActive && viewState === 'fullscreen'}
+        shouldPlay={isActive} // Auto-play when post is active for better UX
         isLooping={true}
-        isMuted={true}
-        resizeMode={strategy.resizeMode === 'cover' ? ResizeMode.CONTAIN : ResizeMode.CONTAIN}
+        isMuted={isVideosMuted} // Global mute state
+        resizeMode={ResizeMode.COVER}
         useNativeControls={false}
+        // Aggressive loading for immediate playback
+        // Note: expo-av doesn't have preloadOptions, using buffer optimizations
+        // Optimized buffer settings for immediate playback
+        bufferConfig={{
+          minBufferMs: 500, // Reduced for faster start
+          maxBufferMs: 3000, // Reduced for faster start
+          bufferForPlaybackMs: 250, // Reduced for immediate playback
+          bufferForPlaybackAfterRebufferMs: 500, // Reduced for faster recovery
+        }}
+        progressUpdateIntervalMillis={100} // Faster progress updates for responsive loading
         onError={(error) => {
           console.error('Video playback error:', error);
           setError('Playback failed');

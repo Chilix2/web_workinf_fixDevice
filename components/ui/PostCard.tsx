@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useImperativeHandle, forwardRef, useCallback } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Animated } from 'react-native';
 import Reanimated, { useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
-import { MessageCircle, Share2, X } from 'lucide-react-native';
+import { MessageCircle, Share2, X, Volume2, VolumeX, Maximize2 } from 'lucide-react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -13,6 +14,7 @@ import UserAvatar from './UserAvatar';
 import { AvatarSize } from '../../utils/avatarUtils';
 import Follow from './Follow';
 import PexelsVideoPost from './PexelsVideoPost';
+import { useContent } from '../../hooks/useContent'; // NEW: Enhanced content detection
 import MiniStoryBar from './MiniStoryBar';
 import { Post, User, hasActiveStory, getPostClothingInfo, getUserById } from '../../constants/mockData';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
@@ -27,6 +29,11 @@ import {
 import { activeTheme } from '../../constants/themes';
 import { responsiveSizes, isSmallScreen, screenHeight, screenWidth } from '../../utils/screenUtils';
 import { TIKTOK_LAYOUT } from '../../constants/tiktokLayout';
+import { useUIStore } from '../../store/ui';
+
+export interface PostCardRef {
+  toggleMute: () => void;
+}
 
 type PostCardProps = {
   post: Post;
@@ -43,11 +50,12 @@ type PostCardProps = {
   transitionProgress?: any; // Reanimated.SharedValue for transition progress (0 = S0, 1 = S1)
   onExitFullscreen?: () => void; // New prop for close button
   isActive?: boolean; // Controls video playback - true when post is visible/focused in feed
+  onToggleMute?: () => void; // Callback for mute toggle from parent
 };
 
 const { width } = Dimensions.get('window');
 
-const PostCard: React.FC<PostCardProps> = ({ 
+const PostCard = forwardRef<PostCardRef, PostCardProps>(({ 
   post, 
   user, 
   onUserPress,
@@ -62,12 +70,22 @@ const PostCard: React.FC<PostCardProps> = ({
   transitionProgress,
   onExitFullscreen,
   isActive = true, // Default to active for backward compatibility
-}) => {
+  onToggleMute,
+}, ref) => {
   const router = useRouter();
   const videoRef = useRef<Video>(null);
   const insets = useSafeAreaInsets();
   const [isFollowing, setIsFollowing] = useState(propIsFollowing);
   const [followed, setFollowed] = useState(propIsFollowing);
+  const [showMuteIcon, setShowMuteIcon] = useState(false);
+  const muteIconTimer = useRef<NodeJS.Timeout | null>(null);
+  
+  // Use global mute state from UI store
+  const { isVideosMuted, toggleVideosMute } = useUIStore();
+  
+  // NEW: Enhanced content detection using Pexels API
+  const contentIdentifier = post.pexelsVideoId || post.imageUrl;
+  const { content, loading: contentLoading, isVideo, isImage, url: contentUrl } = useContent(contentIdentifier);
   
   // Update internal state when prop changes
   useEffect(() => {
@@ -75,44 +93,147 @@ const PostCard: React.FC<PostCardProps> = ({
     setFollowed(propIsFollowing);
   }, [propIsFollowing]);
 
-  // Determine if post contains video content (check file extension, media type, or Pexels video)
+  // Enhanced video detection - now uses the smart content detection
   const isVideoPost = useMemo(() => {
-    // First check explicit mediaType
-    if (post.mediaType === 'video') return true;
+    // If content is still loading, fall back to original detection
+    if (contentLoading || !content) {
+      // Original fallback detection
+      if (post.mediaType === 'video') return true;
+      if (post.pexelsVideoId || post.imageUrl.startsWith('pexels:')) return true;
+      
+      const url = post.imageUrl.toLowerCase();
+      return url.includes('.mp4') || 
+             url.includes('.mov') || 
+             url.includes('.webm') || 
+             url.includes('.m4v') ||
+             url.includes('video') ||
+             url.includes('mp4') ||
+             url.match(/\.(mp4|mov|webm|m4v|avi|mkv)(\?|$)/);
+    }
     
-    // Check if it's a Pexels video
-    if (post.pexelsVideoId || post.imageUrl.startsWith('pexels:')) return true;
-    
-    // Then check file extension and URL patterns
-    const url = post.imageUrl.toLowerCase();
-    return url.includes('.mp4') || 
-           url.includes('.mov') || 
-           url.includes('.webm') || 
-           url.includes('.m4v') ||
-           url.includes('video') ||
-           url.includes('mp4') ||
-           url.match(/\.(mp4|mov|webm|m4v|avi|mkv)(\?|$)/);
-  }, [post.imageUrl, post.mediaType, post.pexelsVideoId]);
+    // Use enhanced detection result
+    return isVideo;
+  }, [post.imageUrl, post.mediaType, post.pexelsVideoId, contentLoading, content, isVideo]);
 
-  // Video playback control - optimized for performance
-  // Only play videos in fullscreen mode to improve S1 loading performance
-  // In S1 (initial view), show poster image instead of playing video
+  // Get the optimal content URL - prefer enhanced detection
+  const optimalContentUrl = useMemo(() => {
+    if (contentUrl && content) {
+      console.log(`✅ Using enhanced content URL for post ${post.id}:`, content.type, content.source);
+      return contentUrl;
+    }
+    // Fallback to original URL
+    return post.imageUrl;
+  }, [contentUrl, content, post.imageUrl, post.id]);
+
+  // Video playback control - aggressive auto-play for immediate video start
   useEffect(() => {
     if (videoRef.current && isVideoPost) {
-      // Only play video when in fullscreen mode and post is active
-      if (isActive && viewState === 'fullscreen') {
-        videoRef.current.playAsync();
+      if (isActive) {
+        // Immediately start playback when post becomes active
+        console.log('🎬 Starting video playback for post:', post.id);
+        videoRef.current.playAsync().catch((error) => {
+          console.log('⚠️ Video play failed, retrying...', error);
+          // Retry after a short delay
+          setTimeout(() => {
+            videoRef.current?.playAsync();
+          }, 100);
+        });
       } else {
         videoRef.current.pauseAsync();
       }
     }
-  }, [isActive, isVideoPost, viewState]);
+  }, [isActive, isVideoPost, post.id]);
+
+  // Aggressive video preloading when component mounts (view state independent)
+  useEffect(() => {
+    if (videoRef.current && isVideoPost && optimalContentUrl) {
+      console.log('📹 AGGRESSIVE PRELOADING video for ALL VIEW STATES - post:', post.id, 'URL:', optimalContentUrl);
+      // Load the video source immediately for instant playback across all view states
+      videoRef.current.loadAsync({ uri: optimalContentUrl }, {
+        shouldPlay: false, // Don't auto-play during preload
+        positionMillis: 0, // Start from beginning
+        volume: 0, // Muted during preload
+        rate: 1.0, // Normal playback rate
+        shouldCorrectPitch: true,
+        progressUpdateIntervalMillis: 100, // Fast updates
+      }, false).then(() => {
+        console.log('✅ Video preloaded successfully for post:', post.id);
+        // If this post is already active, start playing immediately
+        if (isActive) {
+          videoRef.current?.playAsync().catch((error) => {
+            console.log('⚠️ Auto-play after preload failed:', error);
+          });
+        }
+      }).catch((error) => {
+        console.log('⚠️ Video preload failed:', error);
+      });
+    }
+  }, [isVideoPost, optimalContentUrl, post.id]); // Updated to use optimalContentUrl
+
+  // Sync video volume when global mute state changes
+  useEffect(() => {
+    if (videoRef.current && isVideoPost) {
+      videoRef.current.setVolumeAsync(isVideosMuted ? 0 : 1);
+      console.log(`🔊 Syncing video volume to global state: ${isVideosMuted ? 'muted' : 'unmuted'} for post:`, post.id);
+    }
+  }, [isVideosMuted, isVideoPost, post.id]);
   
   const handleFollowPress = () => {
     setIsFollowing(!isFollowing);
     setFollowed(!followed);
     onFollow?.(user.id);
   };
+
+  // Toggle mute/unmute for video - uses global state
+  const toggleMute = useCallback(() => {
+    if (!isVideoPost) return;
+    
+    // Toggle global mute state (affects all videos)
+    toggleVideosMute();
+    
+    // Update this video's mute state immediately
+    const newMutedState = !isVideosMuted;
+    if (videoRef.current) {
+      videoRef.current.setVolumeAsync(newMutedState ? 0 : 1);
+    }
+    
+    // Show mute icon for 3 seconds
+    setShowMuteIcon(true);
+    
+    // Clear existing timer
+    if (muteIconTimer.current) {
+      clearTimeout(muteIconTimer.current);
+    }
+    
+    // Hide icon after 3 seconds
+    muteIconTimer.current = setTimeout(() => {
+      setShowMuteIcon(false);
+    }, 3000);
+    
+    // Call parent callback if provided
+    onToggleMute?.();
+    
+    console.log(`🔊 Global video state ${newMutedState ? 'muted' : 'unmuted'} for post:`, post.id);
+  }, [isVideosMuted, toggleVideosMute, isVideoPost, post.id, onToggleMute]);
+
+  // Handle mute toggle for video controls
+  const handleMuteToggle = useCallback(() => {
+    toggleMute();
+  }, [toggleMute]);
+
+  // Cleanup timer on unmount
+  useEffect(() => {
+    return () => {
+      if (muteIconTimer.current) {
+        clearTimeout(muteIconTimer.current);
+      }
+    };
+  }, []);
+
+  // Expose toggleMute function to parent via ref
+  useImperativeHandle(ref, () => ({
+    toggleMute,
+  }), [toggleMute]);
 
   // Animated style for engagement bar - only show when transition is mostly complete
   const engagementBarAnimatedStyle = useAnimatedStyle(() => {
@@ -180,61 +301,136 @@ const PostCard: React.FC<PostCardProps> = ({
         activeOpacity={1}
         style={StyleSheet.absoluteFill}
       >
-        {isVideoPost ? (
+        {/* Loading state while content is being analyzed */}
+        {contentLoading && (
+          <View style={[styles.postImage, styles.postImageFullscreen, styles.loadingContainer]}>
+            <View style={styles.loadingIndicator}>
+              <Text style={styles.loadingText}>🔍 Analyzing content...</Text>
+            </View>
+          </View>
+        )}
+        
+        {/* Content - only show when not loading */}
+        {!contentLoading && isVideoPost ? (
           // Check if it's a Pexels video
           post.pexelsVideoId || post.imageUrl.startsWith('pexels:') ? (
-            <PexelsVideoPost
-              videoId={post.pexelsVideoId || parseInt(post.imageUrl.replace('pexels:', ''))}
-              isActive={isActive}
-              viewState={viewState}
-              style={[
-                styles.postImage,
-                viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen,
-              ]}
-            />
+            <>
+              <PexelsVideoPost
+                videoId={post.pexelsVideoId || parseInt(post.imageUrl.replace('pexels:', ''))}
+                isActive={isActive}
+                viewState="fullscreen"
+                style={[
+                  styles.postImage,
+                  // For videos, always use fullscreen style for consistent rendering
+                  styles.postImageFullscreen,
+                  // Let PexelsVideoPost handle its own aspect ratio for proper video rendering
+                  { overflow: 'hidden' }
+                ]}
+              />
+              
+              {/* Video Controls Overlay - Mute/Unmute and Expand for Home Feed */}
+              {/* Mute/Unmute Icon - Top Left */}
+              <TouchableOpacity 
+                style={styles.videoMuteIcon}
+                onPress={handleMuteToggle}
+                activeOpacity={0.8}
+              >
+                {isVideosMuted ? (
+                  <VolumeX size={16} color="#fff" />
+                ) : (
+                  <Volume2 size={16} color="#fff" />
+                )}
+              </TouchableOpacity>
+              
+              {/* Expand Icon - Top Right for fullscreen */}
+              <TouchableOpacity 
+                style={styles.videoExpandIcon}
+                onPress={() => {
+                  // Navigate to fullscreen video view with the actual video ID
+                  const videoId = post.pexelsVideoId || parseInt(post.imageUrl.replace('pexels:', '')) || 5585950;
+                  router.push(`/video-fullscreen/${videoId}?postId=${post.id}`);
+                }}
+                activeOpacity={0.8}
+              >
+                <Maximize2 size={16} color="#fff" />
+              </TouchableOpacity>
+            </>
           ) : (
             // Regular video file - uses same pre-analysis strategy as Pexels videos
-            <Video
-              ref={videoRef}
-              source={{ uri: post.imageUrl }}
-              style={[
-                styles.postImage,
-                viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen,
-              ]}
-              shouldPlay={isActive && viewState === 'fullscreen'} // Only play in fullscreen for performance
-              isLooping={true}
-              isMuted={true} // Start muted for better UX
-              resizeMode={ResizeMode.COVER}
-              useNativeControls={false}
-              // Performance optimizations
-              bufferConfig={{
-                minBufferMs: 2000,
-                maxBufferMs: 5000,
-                bufferForPlaybackMs: 1000,
-                bufferForPlaybackAfterRebufferMs: 1500,
-              }}
-              // Poster image for initial view to improve loading
-              poster={viewState === 'initial' ? 'https://images.pexels.com/photos/1926769/pexels-photo-1926769.jpeg?auto=compress&cs=tinysrgb&w=400&h=600&fit=crop' : undefined}
-              posterResizeMode="cover"
-              onError={(error) => {
-                console.log('Video error:', error);
-                // TODO: Implement fallback to show poster image when video fails
-                // For now, the poster image will be shown automatically
-              }}
-              onLoad={() => {
-                console.log('Video loaded successfully');
-              }}
-              onLoadStart={() => {
-                console.log('Video loading started');
-              }}
-              onBuffer={({ isBuffering }) => {
-                console.log('Video buffering:', isBuffering);
-              }}
-            />
+            <>
+              <Video
+                ref={videoRef}
+                source={{ uri: optimalContentUrl }}
+                style={[
+                  styles.postImage,
+                  // For videos, always use fullscreen style for consistent rendering
+                  styles.postImageFullscreen,
+                  // Let the video fill the container properly
+                  { overflow: 'hidden' }
+                ]}
+                shouldPlay={isActive} // Auto-play when post is active for better UX
+                isLooping={true}
+                isMuted={isVideosMuted} // Global mute state
+                resizeMode={ResizeMode.COVER}
+                useNativeControls={false}
+                // Aggressive loading for immediate playback
+                // Note: expo-av doesn't have preloadOptions, using other optimizations
+                // Performance optimizations for immediate playback
+                bufferConfig={{
+                  minBufferMs: 500, // Reduced for faster start
+                  maxBufferMs: 3000, // Reduced for faster start
+                  bufferForPlaybackMs: 250, // Reduced for immediate playback
+                  bufferForPlaybackAfterRebufferMs: 500, // Reduced for faster recovery
+                }}
+                progressUpdateIntervalMillis={100} // Faster progress updates for responsive loading
+                // No poster image - allow immediate video loading and playback
+                onError={(error) => {
+                  console.log('Video error:', error);
+                  // TODO: Implement fallback to show poster image when video fails
+                  // For now, the poster image will be shown automatically
+                }}
+                onLoad={() => {
+                  console.log('Video loaded successfully');
+                }}
+                onLoadStart={() => {
+                  console.log('Video loading started');
+                }}
+                onBuffer={({ isBuffering }) => {
+                  console.log('Video buffering:', isBuffering);
+                }}
+              />
+              
+              {/* Video Controls Overlay - Mute/Unmute and Expand for Home Feed */}
+              {/* Mute/Unmute Icon - Top Left */}
+              <TouchableOpacity 
+                style={styles.videoMuteIcon}
+                onPress={handleMuteToggle}
+                activeOpacity={0.8}
+              >
+                {isVideosMuted ? (
+                  <VolumeX size={16} color="#fff" />
+                ) : (
+                  <Volume2 size={16} color="#fff" />
+                )}
+              </TouchableOpacity>
+              
+              {/* Expand Icon - Top Right for fullscreen */}
+              <TouchableOpacity 
+                style={styles.videoExpandIcon}
+                onPress={() => {
+                  // Navigate to fullscreen video view with the actual video ID
+                  const videoId = post.pexelsVideoId || parseInt(post.imageUrl.replace('pexels:', '')) || 5585950;
+                  router.push(`/video-fullscreen/${videoId}?postId=${post.id}`);
+                }}
+                activeOpacity={0.8}
+              >
+                <Maximize2 size={16} color="#fff" />
+              </TouchableOpacity>
+            </>
           )
-        ) : (
+        ) : !contentLoading && (
           <Image 
-            source={{ uri: post.imageUrl }} 
+            source={{ uri: optimalContentUrl }} 
             style={[
               styles.postImage,
               viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen
@@ -246,7 +442,18 @@ const PostCard: React.FC<PostCardProps> = ({
         )}
       </TouchableOpacity>
       
-
+      {/* Mute Icon Overlay - Shows for 3 seconds when toggling mute */}
+      {showMuteIcon && isVideoPost && (
+        <View style={styles.muteIconOverlay}>
+          <View style={styles.muteIconContainer}>
+            <Ionicons 
+              name={isVideosMuted ? "volume-mute" : "volume-high"} 
+              size={32} 
+              color="white" 
+            />
+          </View>
+        </View>
+      )}
 
       {/* Bottom Content - TikTok Style - Show only in fullscreen mode */}
       {viewState === 'fullscreen' && (
@@ -358,7 +565,7 @@ const PostCard: React.FC<PostCardProps> = ({
       )}
     </View>
   );
-};
+});
 
 const styles = StyleSheet.create({
   container: {
@@ -406,6 +613,19 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: '100%',
     height: '100%',
+  },
+  postImageConsistent: {
+    // Consistent video styling across all view states for optimal playback
+    borderTopLeftRadius: 20, // Match container radius
+    borderTopRightRadius: 20,
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: '100%',
+    height: '100%',
+    // Ensure video is always properly positioned and sized
+    position: 'absolute',
   },
   gradientInitial: {
     borderTopLeftRadius: 20, // Match container radius
@@ -566,6 +786,84 @@ const styles = StyleSheet.create({
     textShadowColor: 'rgba(0, 0, 0, 0.75)',
     textShadowOffset: { width: 0, height: 1 },
     textShadowRadius: 3,
+  },
+  muteIconOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'center',
+    alignItems: 'center',
+    pointerEvents: 'none', // Allow touches to pass through
+    zIndex: 20, // Above all other content
+  },
+  muteIconContainer: {
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    borderRadius: 25,
+    width: 50,
+    height: 50,
+    justifyContent: 'center',
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: {
+      width: 0,
+      height: 2,
+    },
+    shadowOpacity: 0.25,
+    shadowRadius: 3.84,
+    elevation: 5,
+  },
+  // Video control styles - Same as Set 3.1
+  videoPlayIcon: {
+    position: 'absolute',
+    top: 16, // Top-right corner
+    right: 16, // Top-right corner
+    width: 24, // Smaller container for 16px icon
+    height: 24, // Smaller container for 16px icon
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 11, // Above other elements
+    // No background - clean like upvote icons
+  },
+  videoMuteIcon: {
+    position: 'absolute',
+    top: 16, // Top-left corner
+    left: 16, // Top-left corner
+    width: 24, // Smaller container for 16px icon
+    height: 24, // Smaller container for 16px icon
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 11, // Above other elements
+    // No background - clean like upvote icons
+  },
+  videoExpandIcon: {
+    position: 'absolute',
+    top: 48, // Below play icon (16 + 24 + 8 spacing)
+    right: 16, // Same right alignment as play icon
+    width: 24, // Smaller container for 16px icon
+    height: 24, // Smaller container for 16px icon
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 11, // Above other elements
+    // No background - clean like upvote icons
+  },
+  // Loading state styles for enhanced content detection
+  loadingContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+  },
+  loadingIndicator: {
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+  },
+  loadingText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '500',
   },
 });
 

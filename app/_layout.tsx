@@ -3,12 +3,17 @@ import { View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { UIProvider } from '../stores/uiStore';
+import { UserInteractionProvider } from '../contexts/UserInteractionContext';
 import { useEffect } from 'react';
 import { Audio } from 'expo-av';
+import { logEnvironmentConfig } from '../lib/config';
 
 export default function Layout() {
-  // Configure audio for video playback
+  // Initialize app configuration and audio
   useEffect(() => {
+    // Log environment configuration for debugging
+    logEnvironmentConfig();
+    
     const configureAudio = async () => {
       try {
         await Audio.setAudioModeAsync({
@@ -30,15 +35,17 @@ export default function Layout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <UIProvider>
-        <View style={{ flex: 1, backgroundColor: '#000000' }}>
-          <StatusBar style="light" backgroundColor="#000000" />
-          <Stack
-            screenOptions={{
-              headerShown: false,
-              contentStyle: { backgroundColor: '#000000' }
-            }}
-          />
-        </View>
+        <UserInteractionProvider>
+          <View style={{ flex: 1, backgroundColor: '#000000' }}>
+            <StatusBar style="light" backgroundColor="#000000" />
+            <Stack
+              screenOptions={{
+                headerShown: false,
+                contentStyle: { backgroundColor: '#000000' }
+              }}
+            />
+          </View>
+        </UserInteractionProvider>
       </UIProvider>
     </GestureHandlerRootView>
   );

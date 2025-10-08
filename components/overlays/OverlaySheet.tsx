@@ -5,7 +5,8 @@ import {
   Dimensions,
   Animated,
   PanResponder,
-  TouchableWithoutFeedback,
+  Pressable,
+  Platform,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
 
@@ -46,13 +47,13 @@ const OverlaySheet: React.FC<OverlaySheetProps> = ({
         Animated.timing(backdropOpacity, {
           toValue: 1,
           duration: 300,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
         Animated.spring(translateY, {
           toValue: 0,
           tension: 65,
           friction: 11,
-          useNativeDriver: true,
+          useNativeDriver: Platform.OS !== 'web',
         }),
       ]).start();
     }
@@ -64,12 +65,12 @@ const OverlaySheet: React.FC<OverlaySheetProps> = ({
       Animated.timing(backdropOpacity, {
         toValue: 0,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
       Animated.timing(translateY, {
         toValue: SHEET_HEIGHT,
         duration: 250,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start(() => {
       onClose();
@@ -107,12 +108,12 @@ const OverlaySheet: React.FC<OverlaySheetProps> = ({
               toValue: 0,
               tension: 65,
               friction: 11,
-              useNativeDriver: true,
+              useNativeDriver: Platform.OS !== 'web',
             }),
             Animated.timing(backdropOpacity, {
               toValue: 1,
               duration: 200,
-              useNativeDriver: true,
+              useNativeDriver: Platform.OS !== 'web',
             }),
           ]).start();
         }
@@ -124,8 +125,8 @@ const OverlaySheet: React.FC<OverlaySheetProps> = ({
 
   return (
     <>
-      {/* Backdrop - touchable to dismiss */}
-      <TouchableWithoutFeedback onPress={handleClose}>
+      {/* Backdrop - pressable to dismiss */}
+      <Pressable onPress={handleClose} style={StyleSheet.absoluteFill}>
         <Animated.View 
           style={[
             styles.backdrop,
@@ -134,7 +135,7 @@ const OverlaySheet: React.FC<OverlaySheetProps> = ({
             }
           ]}
         />
-      </TouchableWithoutFeedback>
+      </Pressable>
 
       {/* Main container with drag gesture */}
       <Animated.View 

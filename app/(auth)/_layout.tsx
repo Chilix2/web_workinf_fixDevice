@@ -8,6 +8,8 @@ export default function AuthLayout() {
         headerShown: false,
       }}
     >
+      <Stack.Screen name="sign-up" />
+      <Stack.Screen name="sign-in" />
       <Stack.Screen name="simple-signin" />
       <Stack.Screen name="simple-signup" />
       <Stack.Screen name="verify-otp" />

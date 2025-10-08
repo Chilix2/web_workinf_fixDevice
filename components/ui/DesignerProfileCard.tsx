@@ -4,6 +4,7 @@ import { Shirt, Palette, Scissors, Sparkles } from 'lucide-react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { User } from '../../constants/mockData';
 import { activeTheme } from '../../constants/themes';
+import { formatSocialNumber } from '../../utils/formatters';
 
 export interface ClothingDetails {
   fit?: string;
@@ -116,17 +117,17 @@ export const DesignerProfileCard: React.FC<DesignerProfileCardProps> = ({
       {/* Stats Section */}
       <View style={styles.statsSection}>
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{designer.followerCount.toLocaleString()}</Text>
+          <Text style={styles.statValue}>{formatSocialNumber(designer.followerCount)}</Text>
           <Text style={styles.statLabel}>Followers</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{designer.postsCount}</Text>
+          <Text style={styles.statValue}>{formatSocialNumber(designer.postsCount || 0)}</Text>
           <Text style={styles.statLabel}>Posts</Text>
         </View>
         <View style={styles.statDivider} />
         <View style={styles.statItem}>
-          <Text style={styles.statValue}>{designer.dcPoints.toLocaleString()}</Text>
+          <Text style={styles.statValue}>{formatSocialNumber(designer.dcPoints)}</Text>
           <Text style={styles.statLabel}>DC Points</Text>
         </View>
       </View>

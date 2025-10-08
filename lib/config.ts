@@ -26,6 +26,8 @@ export const APP_CONFIG = {
   // Environment detection
   isDevelopment: process.env.NODE_ENV === 'development',
   isProduction: process.env.NODE_ENV === 'production',
+  isCIMode: process.env.CI === 'true' || process.env.CI === '1' || !!process.env.GITHUB_ACTIONS,
+  isDevMode: process.env.NODE_ENV === 'development' && !process.env.CI,
   
   // Feature flags
   features: {
@@ -39,6 +41,7 @@ export const APP_CONFIG = {
   api: {
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+    pexelsApiKey: process.env.EXPO_PUBLIC_PEXELS_API_KEY,
   },
   
   // App behavior
@@ -50,10 +53,28 @@ export const APP_CONFIG = {
 };
 
 /**
+ * Log current environment configuration for debugging
+ */
+export function logEnvironmentConfig() {
+  const { isDevelopment, isProduction, isCIMode, isDevMode, dataSource } = APP_CONFIG;
+  
+  console.log('🔧 Environment Configuration:');
+  console.log(`  NODE_ENV: ${process.env.NODE_ENV}`);
+  console.log(`  CI: ${process.env.CI}`);
+  console.log(`  GITHUB_ACTIONS: ${process.env.GITHUB_ACTIONS}`);
+  console.log(`  isDevelopment: ${isDevelopment}`);
+  console.log(`  isProduction: ${isProduction}`);
+  console.log(`  isCIMode: ${isCIMode}`);
+  console.log(`  isDevMode: ${isDevMode}`);
+  console.log(`  dataSource: ${dataSource}`);
+  console.log(`  resolvedDataSource: ${getDataSource()}`);
+}
+
+/**
  * Determine which data source to use
  */
 export function getDataSource(): 'mock' | 'supabase' {
-  const { dataSource, isDevelopment } = APP_CONFIG;
+  const { dataSource, isDevelopment, isCIMode, isDevMode } = APP_CONFIG;
   
   switch (dataSource) {
     case 'mock':

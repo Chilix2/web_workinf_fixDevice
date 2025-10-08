@@ -1,10 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, Image, ScrollView, StyleSheet, Dimensions, TouchableOpacity, Platform } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { View, Text, Image, ScrollView, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, MessageCircle, Heart, Users, Share2, ShoppingBag, ArrowBigUp, ArrowBigDown, CircleCheck, LayoutGrid, Award, Star, TrendingUp, Palette } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Video, ResizeMode, AVPlaybackStatus } from 'expo-av';
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -16,6 +15,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { getUserById, getPostsByUserId } from '../../../constants/mockData';
 import { getPostClothingInfo } from '../../../constants/mockData';
+import { getDesignerPosts } from '../../../constants/mockUserSearchData';
 import { 
   getClothingTypeById, 
   getSustainableProductionOptionById,
@@ -49,13 +49,11 @@ export default function DesignerProfile() {
   const insets = useSafeAreaInsets();
   const user = getUserById(id as string);
   const posts = getPostsByUserId(id as string);
-  const videoRef = useRef<Video>(null);
   
   const [activeTab, setActiveTab] = useState('posts');
   const [isFollowing, setIsFollowing] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState('All');
-  const [videoLoaded, setVideoLoaded] = useState(false);
   
   // Animation values for disappearing header
   const lastScrollY = useSharedValue(0);
@@ -83,21 +81,61 @@ export default function DesignerProfile() {
     );
   }, [id]);
 
-  // Video status handler for iOS optimization
-  const onPlaybackStatusUpdate = (status: AVPlaybackStatus) => {
-    if (status.isLoaded) {
-      setVideoLoaded(true);
-      if (Platform.OS === 'ios' && videoRef.current) {
-        // iOS-specific optimizations
-        videoRef.current.setStatusAsync({
-          shouldPlay: true,
-          isLooping: true,
-          isMuted: true,
-          rate: 1.0,
-          volume: 0,
-        });
-      }
+  // Function to get items for scrollable container (set items first, then other designer items)
+  const getScrollableItems = () => {
+    const currentUser = user;
+    if (!currentUser) return [];
+
+    // Mock set data - in production this would come from the database
+    const designerSets: Record<string, string[]> = {
+      'd_couture_elena': ['elena_post_1', 'elena_post_2'],
+      'designer_2': ['marco_post_1', 'marco_post_2'],
+      'designer_3': ['zara_post_1'],
+      'designer_4': ['yuki_post_1'],
+      'designer_5': ['alessandro_post_1'],
+    };
+
+    let setItems: any[] = [];
+    let otherItems: any[] = [];
+
+    // Get items from the designer's set
+    const setPostIds = designerSets[currentUser.id] || [];
+    if (setPostIds.length > 0) {
+      const designerPosts = getDesignerPosts(currentUser.id);
+      setItems = designerPosts.filter((post: any) => 
+        setPostIds.includes(post.id)
+      );
     }
+
+    // Get other items from the designer (not in the set)
+    const allDesignerPosts = getDesignerPosts(currentUser.id);
+    otherItems = allDesignerPosts.filter((post: any) => 
+      !setItems.some(setItem => setItem.id === post.id)
+    );
+
+    // If no designer posts available, use the existing posts data
+    if (allDesignerPosts.length === 0) {
+      const existingPosts = posts.map(post => ({
+        id: post.id,
+        title: `Design ${post.id.slice(-2)}`,
+        imageUrl: post.imageUrl,
+        likes: post.upvotes,
+        category: 'fashion'
+      }));
+      setItems = existingPosts.slice(0, 3);
+      otherItems = existingPosts.slice(3);
+    }
+
+    // If no set items, get first few posts as "set items"
+    if (setItems.length === 0 && allDesignerPosts.length > 0) {
+      setItems = allDesignerPosts.slice(0, 3); // Take first 3 as "set items"
+      otherItems = allDesignerPosts.slice(3);
+    }
+
+    // Combine set items first, then other items, max 10 total
+    const combinedItems = [...setItems, ...otherItems].slice(0, 10);
+    
+    return combinedItems;
   };
 
   const handleFollow = () => {
@@ -239,63 +277,94 @@ export default function DesignerProfile() {
         onScroll={handleScroll}
         scrollEventThrottle={16}
       >
-        {/* Main Header Container with Embedded Video - Now inside ScrollView */}
+        {/* Main Header Container with 1x1 Highlight Video Component */}
         <View style={styles.mainHeaderContainer}>
-          {/* Video Background */}
-          <Video
-            ref={videoRef}
-            source={{ uri: 'https://videos.pexels.com/video-files/3571264/3571264-uhd_2560_1440_30fps.mp4' }}
-            style={styles.videoBackground}
-            shouldPlay={true}
-            isLooping={true}
-            isMuted={true}
-            resizeMode={ResizeMode.COVER}
-            onPlaybackStatusUpdate={onPlaybackStatusUpdate}
-            useNativeControls={false}
-            progressUpdateIntervalMillis={1000}
-            positionMillis={0}
-            // iOS-specific props for better performance
-            {...(Platform.OS === 'ios' && {
-              preferredForwardBufferDuration: 4,
-              allowsExternalPlayback: false,
-              usePoster: false,
-            })}
-          />
+          {/* 1x1 Highlight Video Component */}
+          <TouchableOpacity onPress={() => {}} style={styles.highlightVideoContainer}>
+            <Image 
+              source={{ uri: 'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=400&h=400&fit=crop' }} 
+              style={styles.highlightVideoImage} 
+            />
+            
+            {/* Dark overlay */}
+            <View style={styles.darkOverlay} />
+            
+            {/* Play overlay */}
+            <View style={styles.playOverlay}>
+              <View style={styles.playIcon}>
+                <Text style={styles.playIconText}>▶</Text>
+              </View>
+            </View>
 
-          {/* Centered Tagline */}
-          <View style={styles.taglineContainer}>
-            <Text style={styles.mainTagline}>Future is colorful</Text>
-          </View>
+            {/* Designer Name Overlay */}
+            <View style={styles.designerNameOverlay}>
+              <Text style={styles.designerNameText}>{user.name || user.username}</Text>
+            </View>
 
-          {/* Stats Overlay */}
-          <View style={styles.statsOverlay}>
-            <View style={styles.overlayStatItem}>
-              <Text style={styles.overlayStatValue}>{formatSocialNumber(user.followerCount)}</Text>
-              <Text style={styles.overlayStatLabel}>Followers</Text>
+            {/* Stats Overlay */}
+            <View style={styles.statsOverlay}>
+              <View style={styles.overlayStatItem}>
+                <Text style={styles.overlayStatValue}>{formatSocialNumber(user.followerCount)}</Text>
+                <Text style={styles.overlayStatLabel}>Followers</Text>
+              </View>
+              <View style={styles.overlayStatDivider} />
+              <View style={styles.overlayStatItem}>
+                <Text style={styles.overlayStatValue}>{user.postsCount}</Text>
+                <Text style={styles.overlayStatLabel}>Designs</Text>
+              </View>
+              <View style={styles.overlayStatDivider} />
+              <View style={styles.overlayStatItem}>
+                <Text style={styles.overlayStatValue}>{formatSocialNumber(user.impressions)}</Text>
+                <Text style={styles.overlayStatLabel}>Impressions</Text>
+              </View>
             </View>
-            <View style={styles.overlayStatDivider} />
-            <View style={styles.overlayStatItem}>
-              <Text style={styles.overlayStatValue}>{user.postsCount}</Text>
-              <Text style={styles.overlayStatLabel}>Designs</Text>
-            </View>
-            <View style={styles.overlayStatDivider} />
-            <View style={styles.overlayStatItem}>
-              <Text style={styles.overlayStatValue}>{formatSocialNumber(user.impressions)}</Text>
-              <Text style={styles.overlayStatLabel}>Impressions</Text>
-            </View>
-          </View>
+          </TouchableOpacity>
         </View>
 
-        {/* New Designer Section */}
-        <View style={styles.newDesignerSection}>
-          <Image
-            source={{ uri: user.avatar }}
-            style={styles.newDesignerAvatar}
-          />
-          <Text style={styles.newDesignerName}>{user.name || user.username}</Text>
-          <View style={styles.newDesignerBadge}>
-            <Palette size={14} color="white" />
-            <Text style={styles.newDesignerBadgeText}>Designer</Text>
+        {/* New Designer Section with Left Carousel */}
+        <View style={styles.designerWithCarouselSection}>
+          {/* Left side - Other Items Carousel */}
+          <View style={styles.leftCarouselContainer}>
+            <Text style={styles.carouselTitle}>Other Items</Text>
+            <ScrollView 
+              vertical
+              showsVerticalScrollIndicator={false}
+              contentContainerStyle={styles.verticalCarouselScroll}
+            >
+              {getScrollableItems().slice(0, 5).map((item, index) => (
+                <TouchableOpacity 
+                  key={item.id} 
+                  style={styles.carouselItemCard}
+                  onPress={() => console.log('Item pressed:', item.title)}
+                >
+                  <Image source={{ uri: item.imageUrl }} style={styles.carouselItemImage} />
+                  <View style={styles.carouselItemOverlay}>
+                    {index < 3 && (
+                      <View style={styles.carouselSetIndicator}>
+                        <Text style={styles.carouselSetText}>SET</Text>
+                      </View>
+                    )}
+                    <View style={styles.carouselItemStats}>
+                      <Heart size={10} color="white" fill="white" />
+                      <Text style={styles.carouselItemLikes}>{item.likes}</Text>
+                    </View>
+                  </View>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* Right side - Designer Info */}
+          <View style={styles.rightDesignerInfo}>
+            <Image
+              source={{ uri: user.avatar }}
+              style={styles.carouselDesignerAvatar}
+            />
+            <Text style={styles.carouselDesignerName}>{user.name || user.username}</Text>
+            <View style={styles.carouselDesignerBadge}>
+              <Palette size={12} color="white" />
+              <Text style={styles.carouselDesignerBadgeText}>Designer</Text>
+            </View>
           </View>
         </View>
 
@@ -556,59 +625,111 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   
-  // Main Header Container - 1:1 aspect ratio with iOS notch consideration
+  // Main Header Container - 1:1 aspect ratio
   mainHeaderContainer: {
     width: '100%',
-    height: width + 44, // 1:1 aspect ratio + 44px for iOS notch
+    height: width, // 1:1 aspect ratio (square)
     position: 'relative',
-    overflow: 'hidden', // Ensure video doesn't overflow on iOS
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 20,
   },
   
-  // Video Background Styles - Optimized for iOS
-  videoBackground: {
+  // 1x1 Highlight Video Component Styles
+  highlightVideoContainer: {
+    width: width - 40, // Full width minus padding
+    height: width - 40, // Square aspect ratio
+    borderRadius: 20, // Rounded corners like highlight component
+    overflow: 'hidden',
+    position: 'relative',
+    backgroundColor: '#000', // Fallback background
+  },
+  
+  highlightVideoImage: {
     width: '100%',
     height: '100%',
-    backgroundColor: '#000', // Fallback background for iOS
+    resizeMode: 'cover',
   },
-  taglineContainer: {
+  
+  darkOverlay: {
     position: 'absolute',
-    top: '35%',
+    top: 0,
     left: 0,
     right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.2)', // Subtle dark overlay
+    zIndex: 1,
+  },
+  
+  playOverlay: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 32,
+    height: 32,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 2,
+  },
+  
+  playIcon: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.3)',
+    justifyContent: 'center',
     alignItems: 'center',
   },
-  mainTagline: {
-    fontSize: 36,
+  
+  playIconText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: 'bold',
+    marginLeft: 2, // Slight offset for visual centering
+  },
+  
+  designerNameOverlay: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    zIndex: 2,
+  },
+  
+  designerNameText: {
+    fontSize: 24,
     fontWeight: '900',
     color: 'white',
-    textAlign: 'center',
-    marginBottom: 8,
+    textShadowColor: 'rgba(0, 0, 0, 0.75)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   statsOverlay: {
     position: 'absolute',
-    bottom: 0,
-    left: 20,
-    right: 20,
+    bottom: 16,
+    left: 16,
+    right: 16,
     flexDirection: 'row',
     borderRadius: 16,
-    padding: 16,
+    padding: 12,
     alignItems: 'center',
     justifyContent: 'space-around',
-    backgroundColor: 'transparent',
+    backgroundColor: 'rgba(0, 0, 0, 0.4)', // Semi-transparent background
+    zIndex: 2,
   },
   overlayStatItem: {
     alignItems: 'center',
     flex: 1,
   },
   overlayStatValue: {
-    fontSize: 20,
+    fontSize: 16,
     fontWeight: '700',
     color: 'white',
   },
   overlayStatLabel: {
-    fontSize: 12,
-    color: 'rgba(255, 255, 255, 0.8)',
-    marginTop: 4,
+    fontSize: 11,
+    color: 'rgba(255, 255, 255, 0.9)',
+    marginTop: 2,
   },
   overlayStatDivider: {
     width: 1,
@@ -657,6 +778,113 @@ const styles = StyleSheet.create({
   },
   newDesignerBadgeText: {
     fontSize: 12,
+    color: 'white',
+    fontWeight: '600',
+    textTransform: 'uppercase',
+  },
+
+  // Designer Section with Left Carousel
+  designerWithCarouselSection: {
+    flexDirection: 'row',
+    paddingVertical: 24,
+    paddingHorizontal: 20,
+    borderBottomWidth: 1,
+    borderBottomColor: darkTheme.border,
+    gap: 20,
+  },
+
+  // Left Carousel Container
+  leftCarouselContainer: {
+    flex: 1,
+    maxWidth: 120,
+  },
+  carouselTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: darkTheme.text,
+    marginBottom: 12,
+  },
+  verticalCarouselScroll: {
+    gap: 8,
+  },
+  carouselItemCard: {
+    width: 100,
+    height: 120,
+    borderRadius: 8,
+    overflow: 'hidden',
+    backgroundColor: darkTheme.card,
+    position: 'relative',
+  },
+  carouselItemImage: {
+    width: '100%',
+    height: '100%',
+    resizeMode: 'cover',
+  },
+  carouselItemOverlay: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    justifyContent: 'space-between',
+    padding: 6,
+  },
+  carouselSetIndicator: {
+    alignSelf: 'flex-start',
+    backgroundColor: darkTheme.primary,
+    borderRadius: 6,
+    paddingHorizontal: 4,
+    paddingVertical: 2,
+  },
+  carouselSetText: {
+    fontSize: 8,
+    fontWeight: '700',
+    color: 'white',
+    textTransform: 'uppercase',
+  },
+  carouselItemStats: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-end',
+    gap: 3,
+  },
+  carouselItemLikes: {
+    fontSize: 10,
+    color: 'white',
+    fontWeight: '500',
+  },
+
+  // Right Designer Info
+  rightDesignerInfo: {
+    flex: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  carouselDesignerAvatar: {
+    width: 80,
+    height: 80,
+    borderRadius: 12,
+    marginBottom: 12,
+  },
+  carouselDesignerName: {
+    fontSize: 22,
+    fontWeight: '700',
+    color: darkTheme.text,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  carouselDesignerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: darkTheme.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  carouselDesignerBadgeText: {
+    fontSize: 11,
     color: 'white',
     fontWeight: '600',
     textTransform: 'uppercase',

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { View, StyleSheet, Pressable, Keyboard } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { CommentSection } from '../components/comment-section/CommentSection';
@@ -6,7 +6,7 @@ import { CommentSection } from '../components/comment-section/CommentSection';
 export default function CommentModal() {
   const router = useRouter();
   const { postId } = useLocalSearchParams();
-  const [isTyping, setIsTyping] = React.useState(false);
+  const [isTyping, setIsTyping] = useState(false);
 
   const handleClose = () => {
     router.back();

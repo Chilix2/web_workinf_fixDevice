@@ -274,6 +274,13 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
   const [showReaction, setShowReaction] = useState(false);
   const [currentReaction, setCurrentReaction] = useState("");
   const [showGifPicker, setShowGifPicker] = useState(false);
+
+  // Update comments when initialComments prop changes
+  useEffect(() => {
+    console.log('UnifiedCommentSection - initialComments changed:', initialComments.length);
+    console.log('UnifiedCommentSection - initialComments:', initialComments);
+    setComments(initialComments);
+  }, [initialComments]);
   
   // Animation values
   const translateY = useRef(new Animated.Value(0)).current;
@@ -293,13 +300,13 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
       Animated.timing(backdropOpacity, {
         toValue: 1,
         duration: 300,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
       Animated.spring(translateY, {
         toValue: 0,
         tension: 65,
         friction: 11,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start();
   }, []);
@@ -310,12 +317,12 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
       Animated.timing(backdropOpacity, {
         toValue: 0,
         duration: 200,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
       Animated.timing(translateY, {
         toValue: SCREEN_HEIGHT,
         duration: 250,
-        useNativeDriver: true,
+        useNativeDriver: Platform.OS !== 'web',
       }),
     ]).start(() => {
       if (onClose) onClose();
@@ -353,12 +360,12 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
               toValue: 0,
               tension: 65,
               friction: 11,
-              useNativeDriver: true,
+              useNativeDriver: Platform.OS !== 'web',
             }),
             Animated.timing(backdropOpacity, {
               toValue: 1,
               duration: 200,
-              useNativeDriver: true,
+              useNativeDriver: Platform.OS !== 'web',
             }),
           ]).start();
         }
@@ -509,7 +516,7 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
                         showUsername={false}
                         showStoryRing={true}
                         storyStatus={hasActiveStory(postCreator.id) ? 'unseen' : 'none'}
-                        onPress={() => onUserPress && onUserPress(postCreator.id)}
+                        onPress={() => console.log('Post creator pressed:', postCreator.id)}
                       />
                       <View style={styles.creatorDetails}>
                         <Text style={styles.creatorUsername}>{postCreator.username}</Text>
@@ -572,14 +579,23 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
             </View>
           )}
 
-          {comments.map((comment) => (
-            <CommentItem
-              key={comment.id}
-              comment={comment}
-              onReplyTo={handleReplyTo}
-              activeReplyId={replyingTo?.id || null}
-            />
-          ))}
+          {comments.length === 0 && (
+            <View style={styles.noCommentsContainer}>
+              <Text style={styles.noCommentsText}>No comments yet. Be the first to comment!</Text>
+            </View>
+          )}
+
+          {comments.map((comment) => {
+            console.log('Rendering comment:', comment.id, comment.content);
+            return (
+              <CommentItem
+                key={comment.id}
+                comment={comment}
+                onReplyTo={handleReplyTo}
+                activeReplyId={replyingTo?.id || null}
+              />
+            );
+          })}
         </ScrollView>
 
         {/* GIF Picker */}
@@ -790,6 +806,16 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: 16,
     paddingVertical: 16,
+  },
+  noCommentsContainer: {
+    padding: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  noCommentsText: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.6)',
+    textAlign: 'center',
   },
   reactionOverlay: {
     position: 'absolute',

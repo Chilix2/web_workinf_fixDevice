@@ -7,10 +7,18 @@ import {
   Dimensions,
   StatusBar,
   Platform,
-  Animated as RNAnimated,
   TextInput,
   Alert
 } from 'react-native';
+import Reanimated, {
+  useSharedValue,
+  useAnimatedStyle,
+  withSpring,
+  withTiming,
+  runOnJS,
+  interpolate,
+  Extrapolate,
+} from 'react-native-reanimated';
 import { X, Heart, Smile, ThumbsUp, Star, Siren as Fire, ArrowLeft, ArrowRight, Send, MessageCircle } from 'lucide-react-native';
 import { SaveIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -20,15 +28,6 @@ import { Video, ResizeMode } from 'expo-av';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  withTiming,
-  runOnJS,
-  interpolate,
-  Extrapolate,
-} from 'react-native-reanimated';
 import { activeTheme } from '../../constants/themes';
 import { markStoryAsViewed } from '../../utils/storyStateManager';
 import { EmojiReaction } from '../../types/story';
@@ -83,7 +82,7 @@ export default function StoryViewer({
 }: StoryViewerProps) {
   const insets = useSafeAreaInsets();
   const videoRef = useRef<Video>(null);
-  const progressAnimations = useRef<RNAnimated.Value[]>([]);
+  const progressAnimations = useRef<Reanimated.SharedValue<number>[]>([]);
   const storyTimer = useRef<NodeJS.Timeout | null>(null);
   
   const [currentUserIndex, setCurrentUserIndex] = useState(initialUserIndex);
@@ -131,7 +130,7 @@ export default function StoryViewer({
   // Initialize progress animations
   useEffect(() => {
     if (currentUser) {
-      progressAnimations.current = currentUser.segments.map(() => new RNAnimated.Value(0));
+      progressAnimations.current = currentUser.segments.map(() => useSharedValue(0));
     }
   }, [currentUser]);
 
@@ -152,21 +151,18 @@ export default function StoryViewer({
     if (!progressValue || !currentSegment) return;
 
     // Reset current progress
-    progressValue.setValue(0);
+    progressValue.value = 0;
 
     // Determine duration based on media type
     const duration = currentSegment.mediaType === 'video' 
       ? (currentSegment.duration || STORY_DURATION_VIDEO) 
       : STORY_DURATION_IMAGE;
 
-    // Animate progress bar
-    RNAnimated.timing(progressValue, {
-      toValue: 1,
-      duration: duration,
-      useNativeDriver: false,
-    }).start(({ finished }) => {
+    // Animate progress bar using Reanimated
+    progressValue.value = withTiming(1, { duration }, (finished) => {
+      'worklet';
       if (finished && !isPaused) {
-        goToNext();
+        runOnJS(goToNext)();
       }
     });
   };
@@ -175,7 +171,8 @@ export default function StoryViewer({
     setIsPaused(true);
     const progressValue = progressAnimations.current[currentSegmentIndex];
     if (progressValue) {
-      progressValue.stopAnimation();
+      // Stop the animation by setting it to its current value
+      progressValue.value = progressValue.value;
     }
   };
 
@@ -241,6 +238,7 @@ export default function StoryViewer({
   // Gesture handling
   const tapGesture = Gesture.Tap()
     .onStart((event) => {
+      'worklet';
       const tapX = event.x;
       const tapY = event.y;
       
@@ -268,22 +266,27 @@ export default function StoryViewer({
   const longPressGesture = Gesture.LongPress()
     .minDuration(200)
     .onStart(() => {
+      'worklet';
       runOnJS(pauseProgress)();
     })
     .onEnd(() => {
+      'worklet';
       runOnJS(resumeProgress)();
     });
 
   const panGesture = Gesture.Pan()
     .onStart(() => {
+      'worklet';
       runOnJS(pauseProgress)();
     })
     .onUpdate((event) => {
+      'worklet';
       translateX.value = event.translationX;
       const progress = Math.abs(event.translationX) / width;
       scale.value = interpolate(progress, [0, 0.5], [1, 0.9], Extrapolate.CLAMP);
     })
     .onEnd((event) => {
+      'worklet';
       const shouldSwipe = Math.abs(event.velocityX) > 500 || Math.abs(event.translationX) > width * 0.3;
       
       if (shouldSwipe) {
@@ -305,9 +308,11 @@ export default function StoryViewer({
   // Swipe up gesture for designer profile
   const swipeUpGesture = Gesture.Pan()
     .onStart(() => {
+      'worklet';
       runOnJS(pauseProgress)();
     })
     .onUpdate((event) => {
+      'worklet';
       if (event.translationY < 0) {
         // Swiping up
         const progress = Math.abs(event.translationY) / (height * 0.3);
@@ -320,6 +325,7 @@ export default function StoryViewer({
       }
     })
     .onEnd((event) => {
+      'worklet';
       if (event.translationY < -100) {
         // Swipe up threshold met - open designer profile
         runOnJS(() => onUserPress?.(currentUser.id))();
@@ -491,18 +497,14 @@ export default function StoryViewer({
               // Current progress (animated)
               const progressValue = progressAnimations.current[index];
               if (progressValue) {
+                const progressStyle = useAnimatedStyle(() => ({
+                  width: `${progressValue.value * 100}%`,
+                }));
+                
                 return (
                   <View key={index} style={styles.progressBackground}>
-                    <RNAnimated.View
-                      style={[
-                        styles.progressBar,
-                        {
-                          width: progressValue.interpolate({
-                            inputRange: [0, 1],
-                            outputRange: ['0%', '100%'],
-                          }),
-                        },
-                      ]}
+                    <Reanimated.View
+                      style={[styles.progressBar, progressStyle]}
                     />
                   </View>
                 );

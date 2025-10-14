@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useRef, useEffect } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Image, Animated, Platform } from 'react-native';
 import { MessageCircle, Bookmark, UserPlus, Home, Search, Users, Plus, Megaphone, Heart, ArrowBigDownDash } from 'lucide-react-native';
 import Svg, { Path } from 'react-native-svg';
@@ -16,46 +16,48 @@ const formatSocialNumber = (num: number): string => {
 };
 
 // Action Button Icons with custom styling
-export const UpvoteIcon: React.FC<{ active?: boolean; isSuperVote?: boolean; size?: number }> = ({ active = false, isSuperVote = false, size = 24 }) => (
-  <View style={[styles.iconContainer, active && styles.activeUpvoteContainer]}>
-    <Image
-      source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/upvote-LgsHILlTYLkORsHkdCLqBcds5uaXrw.svg' }}
-      style={[
-        styles.upvoteIcon,
-        { width: size, height: size },
-        active && styles.activeUpvoteGlow
-      ]}
-      tintColor={active ? '#FE2C55' : undefined}
-      resizeMode="contain"
-    />
-    {isSuperVote && (
-      <View style={styles.fireAnimationContainer}>
-        <View style={[styles.fireParticle, styles.fire1]} />
-        <View style={[styles.fireParticle, styles.fire2]} />
-        <View style={[styles.fireParticle, styles.fire3]} />
-        <View style={[styles.fireParticle, styles.fire4]} />
-        <View style={[styles.fireParticle, styles.fire5]} />
-        <View style={[styles.fireParticle, styles.fire6]} />
-      </View>
-    )}
-  </View>
-);
+export const UpvoteIcon: React.FC<{ active?: boolean; isSuperVote?: boolean; size?: number }> = ({ active = false, isSuperVote = false, size = 24 }) => {
+  return (
+    <View style={[styles.iconContainer, active && styles.activeUpvoteContainer]}>
+      {/* Use your custom SVG design directly */}
+      <Svg 
+        width={size} 
+        height={size} 
+        viewBox="0 0 24 24" 
+        fill={active ? '#FE2C55' : 'white'}
+      >
+        {/* Your custom upvote design */}
+        <Path d="M1.6515 12.7739H2.44735C3.99531 12.7739 5.28911 13.9516 5.43415 15.4928L5.93186 20.7811C6.0769 22.3222 7.37071 23.5 8.91866 23.5H14.894C16.4753 23.5 17.7852 22.2725 17.8877 20.6945L18.22 15.5794C18.3225 14.0014 19.6323 12.7739 21.2137 12.7739H22.3839C22.6065 12.7738 22.8242 12.6986 23.0108 12.5575C23.0449 12.5318 23.0776 12.504 23.109 12.4744C23.3963 12.2032 23.5452 11.7824 23.4793 11.3928C23.4688 11.3303 23.4542 11.2728 23.4355 11.226C23.3499 10.9974 23.2439 10.7412 23.0949 10.5485L14.1367 1.16999C13.2836 0.276625 10.7241 0.276712 9.96233 1.16999L0.795712 10.5361C0.646773 10.7287 0.548982 10.9675 0.514169 11.2234C0.479357 11.4794 0.509017 11.7416 0.599559 11.9784C0.690101 12.2151 0.837646 12.4163 1.02434 12.5574C1.21103 12.6986 1.42887 12.7738 1.6515 12.7739ZM8.16264 9.611C8.64206 9.06003 9.28863 8.75109 9.96233 8.75109C10.636 8.75109 11.2826 9.06003 11.762 9.611V9.611C11.8982 9.76671 12.141 9.76702 12.2769 9.611V9.611C12.7565 9.05995 13.4033 8.75098 14.0771 8.75098C14.751 8.75098 15.3978 9.05995 15.8774 9.611C16.1153 9.87746 16.3046 10.1971 16.4339 10.5507C16.5632 10.9044 16.6299 11.2847 16.6299 11.6691C16.6299 12.0534 16.5632 12.4338 16.4339 12.7874C16.3046 13.1411 16.1153 13.4607 15.8774 13.7272L14.2781 15.5555C13.0828 16.922 10.9573 16.922 9.762 15.5555L8.16264 13.7272C7.9247 13.4607 7.73541 13.1411 7.60612 12.7874C7.47682 12.4338 7.41018 12.0534 7.41018 11.6691C7.41018 11.2847 7.47682 10.9044 7.60612 10.5507C7.73541 10.1971 7.9247 9.87746 8.16264 9.611Z" fill={active ? '#FE2C55' : 'white'} />
+      </Svg>
+      {isSuperVote && (
+        <View style={styles.fireAnimationContainer}>
+          <View style={[styles.fireParticle, styles.fire1]} />
+          <View style={[styles.fireParticle, styles.fire2]} />
+          <View style={[styles.fireParticle, styles.fire3]} />
+          <View style={[styles.fireParticle, styles.fire4]} />
+          <View style={[styles.fireParticle, styles.fire5]} />
+          <View style={[styles.fireParticle, styles.fire6]} />
+        </View>
+      )}
+    </View>
+  );
+};
 
 // Bare upvote icon without container - for search postcards
-export const BareUpvoteIcon: React.FC<{ active?: boolean; size?: number }> = ({ active = false, size = 20 }) => (
-  <Image
-    source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/upvote-LgsHILlTYLkORsHkdCLqBcds5uaXrw.svg' }}
-    style={[
-      {
-        width: size,
-        height: size,
-      },
-      active && styles.activeUpvoteGlow
-    ]}
-    tintColor={active ? '#FE2C55' : '#FFFFFF'}
-    resizeMode="contain"
-  />
-);
+export const BareUpvoteIcon: React.FC<{ active?: boolean; size?: number }> = ({ active = false, size = 20 }) => {
+  return (
+    /* Use your custom SVG design directly */
+    <Svg 
+      width={size} 
+      height={size} 
+      viewBox="0 0 24 24" 
+      fill={active ? '#FE2C55' : '#FFFFFF'}
+    >
+      {/* Your custom upvote design */}
+      <Path d="M1.6515 12.7739H2.44735C3.99531 12.7739 5.28911 13.9516 5.43415 15.4928L5.93186 20.7811C6.0769 22.3222 7.37071 23.5 8.91866 23.5H14.894C16.4753 23.5 17.7852 22.2725 17.8877 20.6945L18.22 15.5794C18.3225 14.0014 19.6323 12.7739 21.2137 12.7739H22.3839C22.6065 12.7738 22.8242 12.6986 23.0108 12.5575C23.0449 12.5318 23.0776 12.504 23.109 12.4744C23.3963 12.2032 23.5452 11.7824 23.4793 11.3928C23.4688 11.3303 23.4542 11.2728 23.4355 11.226C23.3499 10.9974 23.2439 10.7412 23.0949 10.5485L14.1367 1.16999C13.2836 0.276625 10.7241 0.276712 9.96233 1.16999L0.795712 10.5361C0.646773 10.7287 0.548982 10.9675 0.514169 11.2234C0.479357 11.4794 0.509017 11.7416 0.599559 11.9784C0.690101 12.2151 0.837646 12.4163 1.02434 12.5574C1.21103 12.6986 1.42887 12.7738 1.6515 12.7739ZM8.16264 9.611C8.64206 9.06003 9.28863 8.75109 9.96233 8.75109C10.636 8.75109 11.2826 9.06003 11.762 9.611V9.611C11.8982 9.76671 12.141 9.76702 12.2769 9.611V9.611C12.7565 9.05995 13.4033 8.75098 14.0771 8.75098C14.751 8.75098 15.3978 9.05995 15.8774 9.611C16.1153 9.87746 16.3046 10.1971 16.4339 10.5507C16.5632 10.9044 16.6299 11.2847 16.6299 11.6691C16.6299 12.0534 16.5632 12.4338 16.4339 12.7874C16.3046 13.1411 16.1153 13.4607 15.8774 13.7272L14.2781 15.5555C13.0828 16.922 10.9573 16.922 9.762 15.5555L8.16264 13.7272C7.9247 13.4607 7.73541 13.1411 7.60612 12.7874C7.47682 12.4338 7.41018 12.0534 7.41018 11.6691C7.41018 11.2847 7.47682 10.9044 7.60612 10.5507C7.73541 10.1971 7.9247 9.87746 8.16264 9.611Z" fill={active ? '#FE2C55' : '#FFFFFF'} />
+    </Svg>
+  );
+};
 
 export const DownvoteIcon: React.FC<{ active?: boolean }> = ({ active = false }) => (
   <View style={[styles.iconContainer, active && styles.activeIconContainer]}>
@@ -99,29 +101,56 @@ export const ShareIcon: React.FC<{ active?: boolean }> = ({ active = false }) =>
 
 export const SaveIcon: React.FC<{ active?: boolean }> = ({ active = false }) => (
   <View style={[styles.iconContainer, active && styles.activeIconContainer]}>
-    <Image
-      source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Save%20Icon%20-%20Action%20bar-uLNIGR1cH3vCvaZauDZ6eA9RtbNh8m.svg' }}
-      style={[
-        styles.customIcon
-      ]}
-      tintColor={active ? '#43086D' : undefined}
-      resizeMode="contain"
-    />
+    {Platform.OS === 'android' ? (
+      // Android fallback - use Bookmark icon from lucide
+      <Bookmark
+        size={24}
+        color={active ? '#43086D' : 'white'}
+        fill={active ? '#43086D' : 'none'}
+        strokeWidth={2}
+      />
+    ) : (
+      // Web/iOS - use external image
+      <Image
+        source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/Save%20Icon%20-%20Action%20bar-uLNIGR1cH3vCvaZauDZ6eA9RtbNh8m.svg' }}
+        style={[
+          styles.customIcon
+        ]}
+        tintColor={active ? '#43086D' : undefined}
+        resizeMode="contain"
+        onError={() => {
+          console.log('⚠️ Save icon failed to load from external URL');
+        }}
+      />
+    )}
   </View>
 );
 
 export const FollowIcon: React.FC<{ active?: boolean, size?: number, color?: string, strokeWidth?: number }> = 
   ({ active = false, size = 24, color = 'white', strokeWidth = 2 }) => (
   <View style={[styles.followIconContainer, active && styles.activeFollowContainer]}>
-    <Image
-      source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/follow%20icon-SQtzPpyMDTdtwCCC601O2HzxWCknrp.svg' }}
-      style={[
-        styles.followCustomIcon, 
-        { width: size, height: size }
-      ]}
-      tintColor={active ? '#FE2C55' : color}
-      resizeMode="contain"
-    />
+    {Platform.OS === 'android' ? (
+      // Android fallback - use UserPlus icon from lucide
+      <UserPlus
+        size={size}
+        color={active ? '#FE2C55' : color}
+        strokeWidth={strokeWidth}
+      />
+    ) : (
+      // Web/iOS - use external image
+      <Image
+        source={{ uri: 'https://hebbkx1anhila5yf.public.blob.vercel-storage.com/follow%20icon-SQtzPpyMDTdtwCCC601O2HzxWCknrp.svg' }}
+        style={[
+          styles.followCustomIcon, 
+          { width: size, height: size }
+        ]}
+        tintColor={active ? '#FE2C55' : color}
+        resizeMode="contain"
+        onError={() => {
+          console.log('⚠️ Follow icon failed to load from external URL');
+        }}
+      />
+    )}
   </View>
 );
 
@@ -381,19 +410,5 @@ const styles = StyleSheet.create({
     elevation: 15,
     borderWidth: 2,
     borderColor: '#FF0000', // Red border for visibility
-  },
-  fireParticle: {
-    position: 'absolute',
-    width: 10,
-    height: 16,
-    backgroundColor: '#FF6B35',
-    borderRadius: 5,
-    shadowColor: '#FF6B35',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 1,
-    shadowRadius: 10,
-    elevation: 20,
-    borderWidth: 2,
-    borderColor: '#00FF00', // Green border for visibility
   },
 });

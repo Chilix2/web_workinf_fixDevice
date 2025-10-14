@@ -95,28 +95,6 @@ const rawPosts: Post[] = [
     tags: ['minimalist', 'street']
   },
   {
-    id: '3',
-    userId: 'u_trendy_alex',
-    username: 'trendy_alex',
-    avatar: 'https://images.pexels.com/photos/1130626/pexels-photo-1130626.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop',
-    imageUrl: 'pexels:5585950', // NEW VIDEO: Woman fitting clothes in front of mirror
-    caption: 'Finding the perfect fit ✨👗 Mirror moments that matter - when you know you found THE outfit! 💫 #PerfectFit #MirrorMoment #FashionVibes #StyleCheck',
-    pexelsVideoId: 5585950, // Video by Polina Tankilevitch - fashion fitting scene
-    upvotes: 312,
-    downvotes: 15,
-    commentCount: 67,
-    shares: 25,
-    createdAt: new Date(Date.now() - 1000 * 60 * 180).toISOString(),
-    isMustHave: true,
-    isStory: false,
-    isLiked: false,
-    isDisliked: false,
-    isSuperVoted: false,
-    moqStatus: 'available',
-    tags: ['fitting', 'mirror', 'fashion', 'style'],
-    mediaType: 'video'
-  },
-  {
     id: '4',
     userId: 'u_chic_sophia',
     username: 'chic_sophia',

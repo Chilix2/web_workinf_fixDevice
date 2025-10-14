@@ -1,20 +1,18 @@
 import React, { useState, useEffect, useRef, useMemo, useImperativeHandle, forwardRef, useCallback } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Animated } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Dimensions, Platform, Pressable, ViewStyle } from 'react-native';
 import Reanimated, { useAnimatedStyle, interpolate, Extrapolation } from 'react-native-reanimated';
 import { MessageCircle, Share2, X, Volume2, VolumeX, Maximize2 } from 'lucide-react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image } from 'expo-image';
-// TODO: Replace expo-av with expo-video when migrating to SDK 54+
+import { Image } from 'react-native';
 import { Video, ResizeMode } from 'expo-av';
 import { ActionButton, UpvoteIcon, DownvoteIcon, CommentIcon, ShareIcon, SaveIcon, FollowIcon } from './ActionIcons';
 import UserAvatar from './UserAvatar';
 import { AvatarSize } from '../../utils/avatarUtils';
 import Follow from './Follow';
 import PexelsVideoPost from './PexelsVideoPost';
-import { useContent } from '../../hooks/useContent'; // NEW: Enhanced content detection
 import MiniStoryBar from './MiniStoryBar';
 import { Post, User, hasActiveStory, getPostClothingInfo, getUserById } from '../../constants/mockData';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
@@ -27,9 +25,11 @@ import {
   getSpecialityById
 } from '../../constants/clothingDetails';
 import { activeTheme } from '../../constants/themes';
-import { responsiveSizes, isSmallScreen, screenHeight, screenWidth } from '../../utils/screenUtils';
+import { useTikTokLayout } from '../../hooks/useTikTokLayout';
 import { TIKTOK_LAYOUT } from '../../constants/tiktokLayout';
 import { useUIStore } from '../../store/ui';
+import { screenWidth, screenHeight, responsiveSizes } from '../../utils/screenUtils';
+import PostCardDebug from '../debug/PostCardDebug';
 
 export interface PostCardRef {
   toggleMute: () => void;
@@ -51,9 +51,19 @@ type PostCardProps = {
   onExitFullscreen?: () => void; // New prop for close button
   isActive?: boolean; // Controls video playback - true when post is visible/focused in feed
   onToggleMute?: () => void; // Callback for mute toggle from parent
+  isFirstPost?: boolean; // Indicates if this is the first post in initial view (for 3:4 ratio)
 };
 
-const { width } = Dimensions.get('window');
+// Dynamic PostCard dimensions that adapt to device screen size
+const getAdaptivePostCardDimensions = () => {
+  const { width, height } = Dimensions.get('window');
+  return {
+    fullScreenHeight: height - responsiveSizes.tabBarHeight,
+    fullScreenWidth: width,
+    initialViewHeight: TIKTOK_LAYOUT.postCard.visibleHeight,
+    initialViewWidth: width,
+  };
+};
 
 const PostCard = forwardRef<PostCardRef, PostCardProps>(({ 
   post, 
@@ -71,6 +81,7 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
   onExitFullscreen,
   isActive = true, // Default to active for backward compatibility
   onToggleMute,
+  isFirstPost = false, // Add isFirstPost prop
 }, ref) => {
   const router = useRouter();
   const videoRef = useRef<Video>(null);
@@ -79,13 +90,26 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
   const [followed, setFollowed] = useState(propIsFollowing);
   const [showMuteIcon, setShowMuteIcon] = useState(false);
   const muteIconTimer = useRef<NodeJS.Timeout | null>(null);
+  const [videoError, setVideoError] = useState(false); // Track video loading errors
+  
+  // Use industry-standard responsive layout hook
+  const layout = useTikTokLayout();
+  
+  // Android debugging
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      console.log('🤖 ANDROID PostCard mounted:', {
+        postId: post.id,
+        viewState,
+        isActive,
+        hasImage: !!post.imageUrl,
+        isVideo: isVideoPost
+      });
+    }
+  }, [post.id, viewState, isActive, isVideoPost]);
   
   // Use global mute state from UI store
   const { isVideosMuted, toggleVideosMute } = useUIStore();
-  
-  // NEW: Enhanced content detection using Pexels API
-  const contentIdentifier = post.pexelsVideoId || post.imageUrl;
-  const { content, loading: contentLoading, isVideo, isImage, url: contentUrl } = useContent(contentIdentifier);
   
   // Update internal state when prop changes
   useEffect(() => {
@@ -93,47 +117,37 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
     setFollowed(propIsFollowing);
   }, [propIsFollowing]);
 
-  // Enhanced video detection - now uses the smart content detection
+  // Simple video detection based on explicit indicators only
   const isVideoPost = useMemo(() => {
-    // If content is still loading, fall back to original detection
-    if (contentLoading || !content) {
-      // Original fallback detection
-      if (post.mediaType === 'video') return true;
-      if (post.pexelsVideoId || post.imageUrl.startsWith('pexels:')) return true;
-      
-      const url = post.imageUrl.toLowerCase();
-      return url.includes('.mp4') || 
-             url.includes('.mov') || 
-             url.includes('.webm') || 
-             url.includes('.m4v') ||
-             url.includes('video') ||
-             url.includes('mp4') ||
-             url.match(/\.(mp4|mov|webm|m4v|avi|mkv)(\?|$)/);
-    }
+    // First check explicit video indicators
+    if (post.mediaType === 'video') return true;
+    if (post.pexelsVideoId) return true;
     
-    // Use enhanced detection result
-    return isVideo;
-  }, [post.imageUrl, post.mediaType, post.pexelsVideoId, contentLoading, content, isVideo]);
+    // Check for pexels: prefix (video indicator)
+    if (post.imageUrl.startsWith('pexels:')) return true;
+    
+    // Check file extensions in URL
+    const url = post.imageUrl.toLowerCase();
+    const hasVideoExtension = url.match(/\.(mp4|mov|webm|m4v|avi|mkv)(\?|$)/);
+    if (hasVideoExtension) return true;
+    
+    // Default to image if no video indicators found
+    return false;
+  }, [post.mediaType, post.pexelsVideoId, post.imageUrl]);
 
-  // Get the optimal content URL - prefer enhanced detection
+  // Get the optimal content URL - use direct image URL
   const optimalContentUrl = useMemo(() => {
-    if (contentUrl && content) {
-      console.log(`✅ Using enhanced content URL for post ${post.id}:`, content.type, content.source);
-      return contentUrl;
-    }
-    // Fallback to original URL
+    // For images, use the direct imageUrl
     return post.imageUrl;
-  }, [contentUrl, content, post.imageUrl, post.id]);
+  }, [post.imageUrl]);
 
-  // Video playback control - aggressive auto-play for immediate video start
+  // Video playback control - unified approach like SearchFeed
   useEffect(() => {
     if (videoRef.current && isVideoPost) {
       if (isActive) {
-        // Immediately start playback when post becomes active
         console.log('🎬 Starting video playback for post:', post.id);
         videoRef.current.playAsync().catch((error) => {
           console.log('⚠️ Video play failed, retrying...', error);
-          // Retry after a short delay
           setTimeout(() => {
             videoRef.current?.playAsync();
           }, 100);
@@ -170,7 +184,7 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
     }
   }, [isVideoPost, optimalContentUrl, post.id]); // Updated to use optimalContentUrl
 
-  // Sync video volume when global mute state changes
+  // Sync video volume when global mute state changes - unified approach
   useEffect(() => {
     if (videoRef.current && isVideoPost) {
       videoRef.current.setVolumeAsync(isVideosMuted ? 0 : 1);
@@ -184,7 +198,7 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
     onFollow?.(user.id);
   };
 
-  // Toggle mute/unmute for video - uses global state
+  // Toggle mute/unmute for video - unified approach
   const toggleMute = useCallback(() => {
     if (!isVideoPost) return;
     
@@ -235,7 +249,7 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
     toggleMute,
   }), [toggleMute]);
 
-  // Animated style for engagement bar - only show when transition is mostly complete
+  // Animated style for engagement bar - simplified approach
   const engagementBarAnimatedStyle = useAnimatedStyle(() => {
     if (!transitionProgress) {
       // If no transitionProgress provided, fall back to viewState logic
@@ -255,7 +269,16 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
     return {
       opacity,
     };
-  }, [viewState, transitionProgress]);
+  }, [viewState, contentOpacity]);
+
+  // Get adaptive dimensions for current device using responsive layout hook
+  const adaptiveDimensions = useMemo(() => ({
+    fullScreenHeight: layout.fullScreenHeight,
+    fullScreenWidth: layout.screenWidth,
+    initialViewHeight: layout.postCardVisibleHeight,
+    initialViewWidth: layout.screenWidth,
+  }), [layout]);
+
   const hasStory = hasActiveStory(user.id);
   
   // Get story creators with ACTIVE stories only for mini avatars
@@ -265,6 +288,29 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
   const activeCreators = allCreators.filter(creator => 
     creator.stories && creator.stories.length > 0
   );
+  
+  // Dynamic styles using responsive layout
+  const dynamicStyles = useMemo(() => StyleSheet.create({
+    containerInitial: {
+      // TikTok Initial View (S0) - PostCard with 5:6 aspect ratio preview
+      aspectRatio: 5/6, // Use aspectRatio instead of manual height calculations
+      width: screenWidth, // Full width (edge-to-edge)
+      borderTopLeftRadius: layout.borderRadius + 8, // Responsive border radius
+      borderTopRightRadius: layout.borderRadius + 8,
+      marginHorizontal: 0, // Edge-to-edge
+      marginBottom: 0, // No gap to next card
+      overflow: 'hidden',
+      backgroundColor: 'black', // Ensure black background
+    },
+    containerFullscreen: {
+      borderTopLeftRadius: layout.borderRadius + 8, // Same rounded corners as S0 for consistent look
+      borderTopRightRadius: layout.borderRadius + 8,
+      margin: 0,
+      height: screenHeight, // Full screen height (no tab bar offset)
+      width: screenWidth, // Full screen width
+      backgroundColor: 'black', // Ensure black background
+    },
+  }), [layout, isFirstPost, viewState]); // Add dependencies to ensure proper recalculation
   
   // Take first 4 active story creators in stable order
   const storyCreators = activeCreators.slice(0, 4).map(creator => ({
@@ -286,11 +332,36 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
   }));
 
   return (
-    <View style={[
-      styles.container,
-      viewState === 'initial' ? styles.containerInitial : styles.containerFullscreen
-    ]}>
-      <TouchableOpacity 
+    <View 
+        style={[
+          styles.container,
+          viewState === 'initial' ? dynamicStyles.containerInitial : dynamicStyles.containerFullscreen,
+        ]}
+      onLayout={(event) => {
+        if (Platform.OS === 'android') {
+          const { height, width } = event.nativeEvent.layout;
+          console.log('🔧 ANDROID: PostCard layout -', {
+            postId: post.id,
+            height,
+            width,
+            viewState,
+            expectedHeight: viewState === 'initial' 
+              ? screenWidth * (6/5) // 5:6 aspect ratio calculation
+              : screenHeight // Full screen height
+          });
+        }
+      }}
+    >
+      {/* Debug overlay for Android testing */}
+      {Platform.OS === 'android' && (
+        <PostCardDebug
+          postId={post.id}
+          index={0} // Will be passed from parent in real implementation
+          viewState={viewState}
+          isVisible={isActive}
+        />
+      )}
+      <Pressable 
         onPress={() => {
           // Media tap: Route to story if active, otherwise remain in media flow
           if (hasActiveStory(user.id)) {
@@ -298,34 +369,57 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
           }
           // If no active story, do nothing (remain in media flow)
         }}
-        activeOpacity={1}
-        style={StyleSheet.absoluteFill}
+        android_ripple={{ color: 'rgba(255, 255, 255, 0.1)', borderless: true }}
+        style={({ pressed }) => [
+          StyleSheet.absoluteFill,
+          { opacity: pressed ? 0.8 : 1 }
+        ]}
+        onLayout={(event) => {
+          if (Platform.OS === 'android') {
+            const { height, width } = event.nativeEvent.layout;
+            console.log('🔧 ANDROID: TouchableComponent layout -', {
+              postId: post.id,
+              height,
+              width,
+              viewState,
+              touchableType: 'Pressable'
+            });
+          }
+        }}
       >
-        {/* Loading state while content is being analyzed */}
-        {contentLoading && (
-          <View style={[styles.postImage, styles.postImageFullscreen, styles.loadingContainer]}>
-            <View style={styles.loadingIndicator}>
-              <Text style={styles.loadingText}>🔍 Analyzing content...</Text>
-            </View>
-          </View>
-        )}
-        
-        {/* Content - only show when not loading */}
-        {!contentLoading && isVideoPost ? (
+        {/* Content - show images immediately, only wait for video analysis */}
+        {isVideoPost && !videoError ? (
           // Check if it's a Pexels video
           post.pexelsVideoId || post.imageUrl.startsWith('pexels:') ? (
-            <>
+            <View 
+              style={{ flex: 1 }}
+              onLayout={(event) => {
+                if (Platform.OS === 'android') {
+                  const { height, width } = event.nativeEvent.layout;
+                  console.log('🎥 ANDROID: Pexels video container layout -', {
+                    postId: post.id,
+                    height,
+                    width,
+                    viewState
+                  });
+                }
+              }}
+            >
               <PexelsVideoPost
                 videoId={post.pexelsVideoId || parseInt(post.imageUrl.replace('pexels:', ''))}
                 isActive={isActive}
-                viewState="fullscreen"
+                viewState={viewState}
                 style={[
                   styles.postImage,
-                  // For videos, always use fullscreen style for consistent rendering
-                  styles.postImageFullscreen,
+                  // Use dynamic styles based on viewState
+                  viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen,
                   // Let PexelsVideoPost handle its own aspect ratio for proper video rendering
                   { overflow: 'hidden' }
                 ]}
+                onError={() => {
+                  console.warn('📹 PexelsVideoPost failed to load, falling back to image for post:', post.id);
+                  setVideoError(true); // Fallback to image rendering
+                }}
               />
               
               {/* Video Controls Overlay - Mute/Unmute and Expand for Home Feed */}
@@ -354,10 +448,23 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
               >
                 <Maximize2 size={16} color="#fff" />
               </TouchableOpacity>
-            </>
+            </View>
           ) : (
-            // Regular video file - uses same pre-analysis strategy as Pexels videos
-            <>
+            // Regular video file - unified stable rendering
+            <View 
+              style={{ flex: 1 }}
+              onLayout={(event) => {
+                if (Platform.OS === 'android') {
+                  const { height, width } = event.nativeEvent.layout;
+                  console.log('🎥 ANDROID: Regular video container layout -', {
+                    postId: post.id,
+                    height,
+                    width,
+                    viewState
+                  });
+                }
+              }}
+            >
               <Video
                 ref={videoRef}
                 source={{ uri: optimalContentUrl }}
@@ -368,26 +475,22 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
                   // Let the video fill the container properly
                   { overflow: 'hidden' }
                 ]}
-                shouldPlay={isActive} // Auto-play when post is active for better UX
+                shouldPlay={isActive}
                 isLooping={true}
-                isMuted={isVideosMuted} // Global mute state
+                isMuted={isVideosMuted}
                 resizeMode={ResizeMode.COVER}
                 useNativeControls={false}
-                // Aggressive loading for immediate playback
-                // Note: expo-av doesn't have preloadOptions, using other optimizations
-                // Performance optimizations for immediate playback
                 bufferConfig={{
-                  minBufferMs: 500, // Reduced for faster start
-                  maxBufferMs: 3000, // Reduced for faster start
-                  bufferForPlaybackMs: 250, // Reduced for immediate playback
-                  bufferForPlaybackAfterRebufferMs: 500, // Reduced for faster recovery
+                  minBufferMs: 500,
+                  maxBufferMs: 3000,
+                  bufferForPlaybackMs: 250,
+                  bufferForPlaybackAfterRebufferMs: 500,
                 }}
-                progressUpdateIntervalMillis={100} // Faster progress updates for responsive loading
-                // No poster image - allow immediate video loading and playback
+                progressUpdateIntervalMillis={100}
                 onError={(error) => {
                   console.log('Video error:', error);
-                  // TODO: Implement fallback to show poster image when video fails
-                  // For now, the poster image will be shown automatically
+                  console.warn('📹 Video failed to load, falling back to image for post:', post.id);
+                  setVideoError(true); // Fallback to image rendering
                 }}
                 onLoad={() => {
                   console.log('Video loaded successfully');
@@ -426,21 +529,42 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
               >
                 <Maximize2 size={16} color="#fff" />
               </TouchableOpacity>
-            </>
+            </View>
           )
-        ) : !contentLoading && (
-          <Image 
-            source={{ uri: optimalContentUrl }} 
-            style={[
-              styles.postImage,
-              viewState === 'initial' ? styles.postImageInitial : styles.postImageFullscreen
-            ]}
-            contentFit="cover"
-            contentPosition="center"
-            transition={300}
-          />
+        ) : (
+          <View 
+            style={{ flex: 1 }}
+            onLayout={(event) => {
+              if (Platform.OS === 'android') {
+                const { height, width } = event.nativeEvent.layout;
+                console.log('🖼️ ANDROID: Image container layout -', {
+                  postId: post.id,
+                  height,
+                  width,
+                  viewState
+                });
+              }
+            }}
+          >
+            {Platform.OS === 'android' && console.log('🖼️ ANDROID: Rendering image for post', post.id, 'URL:', optimalContentUrl)}
+            <Image 
+              source={{ uri: optimalContentUrl }} 
+              style={styles.postImage}
+              resizeMode="contain"
+              onLoad={() => {
+                if (Platform.OS === 'android') {
+                  console.log('✅ ANDROID: Image loaded successfully for post', post.id);
+                }
+              }}
+              onError={(error) => {
+                if (Platform.OS === 'android') {
+                  console.log('❌ ANDROID: Image failed to load for post', post.id, error);
+                }
+              }}
+            />
+          </View>
         )}
-      </TouchableOpacity>
+      </Pressable>
       
       {/* Mute Icon Overlay - Shows for 3 seconds when toggling mute */}
       {showMuteIcon && isVideoPost && (
@@ -457,15 +581,16 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
 
       {/* Bottom Content - TikTok Style - Show only in fullscreen mode */}
       {viewState === 'fullscreen' && (
-        <Animated.View
+        <Reanimated.View
           style={[
             styles.bottomContent,
             {
-              opacity: contentOpacity || 1,
+              opacity: 1, // Use static opacity for Android compatibility
               bottom: insets.bottom + responsiveSizes.xl + 20, // Position above tab bar with proper spacing
               left: responsiveSizes.md,
               right: responsiveSizes.xl * 2, // Leave space for action buttons
               zIndex: 10, // Above gradient overlay
+              elevation: 10, // Android elevation for proper layering
             }
           ]}
         >
@@ -491,7 +616,7 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
                 style={styles.followButtonInline}
                 onPress={handleFollowPress}
               >
-                <Animated.View style={[
+                <View style={[
                   styles.followIconContainer,
                   isFollowing && styles.followIconContainerActive
                 ]}>
@@ -500,7 +625,7 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
                     color={isFollowing ? '#FE2C55' : 'white'} 
                     active={isFollowing}
                   />
-                </Animated.View>
+                </View>
                 {!isFollowing && (
                   <Text style={styles.followText}>
                     Follow
@@ -509,7 +634,7 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
               </TouchableOpacity>
             </View>
           </View>
-        </Animated.View>
+        </Reanimated.View>
       )}
 
       {/* Engagement Bar - Show only when transition is mostly complete */}
@@ -521,46 +646,46 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
             engagementBarAnimatedStyle
           ]}
         >
-            {/* Action Buttons */}
-            <ActionButton 
-              icon={<UpvoteIcon active={post.isLiked} />}
-              count={post.upvotes}
-              onPress={(e) => {
-                e?.stopPropagation?.(); // Prevent event bubbling
-                onUpvote?.(post.id);
-              }}
-              active={post.isLiked}
-              enableParticles={true}
-              particleType="popcorn"
-            />
+          {/* Action Buttons */}
+          <ActionButton 
+            icon={<UpvoteIcon active={post.isLiked} />}
+            count={post.upvotes}
+            onPress={(e) => {
+              e?.stopPropagation?.(); // Prevent event bubbling
+              onUpvote?.(post.id);
+            }}
+            active={post.isLiked}
+            enableParticles={true}
+            particleType="popcorn"
+          />
 
-            <ActionButton 
-              icon={<DownvoteIcon active={post.isDisliked} />}
-              count={post.downvotes}
-              onPress={(e) => {
-                e?.stopPropagation?.(); // Prevent event bubbling
-                onDownvote?.(post.id);
-              }}
-              active={post.isDisliked}
-            />
+          <ActionButton 
+            icon={<DownvoteIcon active={post.isDisliked} />}
+            count={post.downvotes}
+            onPress={(e) => {
+              e?.stopPropagation?.(); // Prevent event bubbling
+              onDownvote?.(post.id);
+            }}
+            active={post.isDisliked}
+          />
 
-            <ActionButton 
-              icon={<CommentIcon />}
-              count={post.commentCount}
-              onPress={(e) => {
-                e?.stopPropagation?.(); // Prevent event bubbling
-                onComment?.(post.id);
-              }}
-            />
+          <ActionButton 
+            icon={<CommentIcon />}
+            count={post.commentCount}
+            onPress={(e) => {
+              e?.stopPropagation?.(); // Prevent event bubbling
+              onComment?.(post.id);
+            }}
+          />
 
-            <ActionButton 
-              icon={<ShareIcon />}
-              count={post.shares}
-              onPress={(e) => {
-                e?.stopPropagation?.(); // Prevent event bubbling
-                onShare?.(post.id);
-              }}
-            />
+          <ActionButton 
+            icon={<ShareIcon />}
+            count={post.shares}
+            onPress={(e) => {
+              e?.stopPropagation?.(); // Prevent event bubbling
+              onShare?.(post.id);
+            }}
+          />
         </Reanimated.View>
       )}
     </View>
@@ -569,26 +694,8 @@ const PostCard = forwardRef<PostCardRef, PostCardProps>(({
 
 const styles = StyleSheet.create({
   container: {
-    flex: 1,
     backgroundColor: 'black',
     position: 'relative',
-  },
-  containerInitial: {
-    // TikTok Initial View (S0) - PostCard peek with proper sizing
-    height: TIKTOK_LAYOUT.postCard.visibleHeight, // ~70% of screen (591px on 844px)
-    borderTopLeftRadius: 20, // Increased for more TikTok-like rounded corners
-    borderTopRightRadius: 20,
-    marginHorizontal: 0, // Edge-to-edge
-    marginBottom: 0, // No gap to next card
-    overflow: 'hidden',
-    backgroundColor: 'black', // Ensure black background
-  },
-  containerFullscreen: {
-    borderTopLeftRadius: 20, // Same rounded corners as S0 for consistent look
-    borderTopRightRadius: 20,
-    margin: 0,
-    height: screenHeight - responsiveSizes.tabBarHeight, // Correct height - above tab bar
-    width: screenWidth, // Full screen width
   },
   postImage: {
     position: 'absolute',
@@ -598,34 +705,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     width: '100%',
     height: '100%',
-  },
-  postImageInitial: {
-    borderTopLeftRadius: 20, // Match container radius
+    borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-  },
-  postImageFullscreen: {
-    borderTopLeftRadius: 20, // Match container radius for consistency
-    borderTopRightRadius: 20,
-    // Same positioning as initial - consistent scaling
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: '100%',
-    height: '100%',
-  },
-  postImageConsistent: {
-    // Consistent video styling across all view states for optimal playback
-    borderTopLeftRadius: 20, // Match container radius
-    borderTopRightRadius: 20,
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    width: '100%',
-    height: '100%',
-    // Ensure video is always properly positioned and sized
-    position: 'absolute',
   },
   gradientInitial: {
     borderTopLeftRadius: 20, // Match container radius
@@ -720,6 +801,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     zIndex: 50,
+    elevation: 50, // Android elevation
     pointerEvents: 'box-none',
   },
   engagementBar: {
@@ -730,6 +812,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingVertical: 12,
     zIndex: 50,
+    elevation: 50, // Android elevation
   },
   engagementBarFullscreen: {
     right: 12,
@@ -797,6 +880,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     pointerEvents: 'none', // Allow touches to pass through
     zIndex: 20, // Above all other content
+    elevation: 20, // Android elevation
   },
   muteIconContainer: {
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
@@ -824,6 +908,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 11, // Above other elements
+    elevation: 11, // Android elevation
     // No background - clean like upvote icons
   },
   videoMuteIcon: {
@@ -835,6 +920,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 11, // Above other elements
+    elevation: 11, // Android elevation
     // No background - clean like upvote icons
   },
   videoExpandIcon: {
@@ -846,6 +932,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     zIndex: 11, // Above other elements
+    elevation: 11, // Android elevation
     // No background - clean like upvote icons
   },
   // Loading state styles for enhanced content detection

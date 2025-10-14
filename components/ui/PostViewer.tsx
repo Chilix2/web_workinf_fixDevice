@@ -112,6 +112,7 @@ const PostViewer: React.FC<PostViewerProps> = ({
   // Edge swipe gesture for navigating to creator profile
   const edgeSwipeGesture = Gesture.Pan()
     .onStart((event) => {
+      'worklet';
       // Check if swipe started from right edge
       if (event.absoluteX > SCREEN_WIDTH - EDGE_SWIPE_THRESHOLD) {
         isEdgeSwiping.value = true;
@@ -119,12 +120,14 @@ const PostViewer: React.FC<PostViewerProps> = ({
       }
     })
     .onUpdate((event) => {
+      'worklet';
       if (isEdgeSwiping.value && event.translationX < 0) {
         // Only track leftward movement from right edge
         edgeSwipeX.value = Math.max(event.translationX, -SCREEN_WIDTH);
       }
     })
     .onEnd((event) => {
+      'worklet';
       if (isEdgeSwiping.value) {
         const shouldNavigate = Math.abs(event.translationX) > SWIPE_THRESHOLD || event.velocityX < -500;
         
@@ -133,6 +136,7 @@ const PostViewer: React.FC<PostViewerProps> = ({
           const user = getUserById(post.userId);
           if (user) {
             edgeSwipeX.value = withTiming(-SCREEN_WIDTH, { duration: 300 }, () => {
+              'worklet';
               runOnJS(navigateToProfile)(user.id);
             });
           }
@@ -147,14 +151,17 @@ const PostViewer: React.FC<PostViewerProps> = ({
 
   const panGesture = Gesture.Pan()
     .onStart(() => {
+      'worklet';
       isDragging.value = true;
     })
     .onUpdate((event) => {
+      'worklet';
       if (isDragging.value && !isEdgeSwiping.value) {
         translateY.value = event.translationY;
       }
     })
     .onEnd((event) => {
+      'worklet';
       isDragging.value = false;
       const velocity = event.velocityY;
       const translation = event.translationY;

@@ -1,8 +1,6 @@
-import { Stack } from 'expo-router';
-import { View } from 'react-native';
+import { Stack, Slot } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { UIProvider } from '../stores/uiStore';
 import { UserInteractionProvider } from '../contexts/UserInteractionContext';
 import { useEffect } from 'react';
 import { Audio } from 'expo-av';
@@ -34,19 +32,15 @@ export default function Layout() {
 
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
-      <UIProvider>
-        <UserInteractionProvider>
-          <View style={{ flex: 1, backgroundColor: '#000000' }}>
-            <StatusBar style="light" backgroundColor="#000000" />
-            <Stack
-              screenOptions={{
-                headerShown: false,
-                contentStyle: { backgroundColor: '#000000' }
-              }}
-            />
-          </View>
-        </UserInteractionProvider>
-      </UIProvider>
+      <UserInteractionProvider>
+        <StatusBar style="light" backgroundColor="#000000" />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: '#000000' }
+          }}
+        />
+      </UserInteractionProvider>
     </GestureHandlerRootView>
   );
 }

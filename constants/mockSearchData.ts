@@ -3319,10 +3319,10 @@ export const validateSetIntegrity = (items: SearchFeedItem[]): {
 
 // Designer-to-Set mapping for validation
 export const DESIGNER_SET_MAPPING = {
-  'd_vintage_luna': ['set_31'],
-  'd_couture_elena': ['set_32'], 
+  'd_vintage_luna': ['set_31', 'set_luna_extra'],
+  'd_couture_elena': ['set_32', 'set_elena_extra'], 
   'd_atelier_marco': ['set_33'],
-  'd_avant_garde_zara': ['set_34'],
+  'd_avant_garde_zara': ['set_34', 'set_zara_extra'],
   'd_party_celebration': ['set_41'],
   'd_neon_nights': ['set_42'],
   'd_disco_glam': ['set_43'],

@@ -15,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { ArrowLeft, Heart, MessageCircle, Share2, Bookmark, Volume2, VolumeX, Maximize2 } from 'lucide-react-native';
 import { StatusBar } from 'expo-status-bar';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { runOnJS } from 'react-native-reanimated';
 import { ActionButton, UpvoteIcon, DownvoteIcon, CommentIcon, ShareIcon, BareUpvoteIcon, PlaybackSpeedBold } from '../../components/ui/ActionIcons';
 import UserAvatar from '../../components/ui/UserAvatar';
 import VerificationBadge from '../../components/ui/VerificationBadge';
@@ -83,20 +84,21 @@ export default function PostcardDetailScreen() {
     }
   };
 
-  // Swipe gesture handlers
+  // Swipe gesture handlers - Android compatible with worklet
   const swipeGesture = Gesture.Pan()
     .onEnd((event) => {
+      'worklet';
       const { translationX, velocityX } = event;
       const swipeThreshold = 100; // Minimum distance for swipe
       const velocityThreshold = 500; // Minimum velocity for swipe
 
       // Right swipe (shows next item)
       if (translationX > swipeThreshold || velocityX > velocityThreshold) {
-        navigateToNextItem();
+        runOnJS(navigateToNextItem)();
       }
       // Left swipe (shows previous item)  
       else if (translationX < -swipeThreshold || velocityX < -velocityThreshold) {
-        navigateToPreviousItem();
+        runOnJS(navigateToPreviousItem)();
       }
     });
 

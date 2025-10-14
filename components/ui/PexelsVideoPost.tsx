@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, Alert, Platform } from 'react-native';
 import { Video, ResizeMode } from 'expo-av';
-import { Image } from 'expo-image';
+import { Image } from 'react-native';
 import { getPexelsVideo, getBestVideoUrl, getVideoThumbnail, PexelsVideo } from '../../utils/pexelsApi';
 import { analyzeVideoForRendering, ViewState } from '../../utils/videoUtils';
 import { screenWidth, screenHeight, responsiveSizes } from '../../utils/screenUtils';
@@ -13,13 +13,15 @@ interface PexelsVideoPostProps {
   isActive: boolean;
   viewState: 'initial' | 'fullscreen';
   style?: any;
+  onError?: () => void; // Callback for when video fails to load
 }
 
 const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
   videoId,
   isActive,
   viewState,
-  style
+  style,
+  onError
 }) => {
   const [video, setVideo] = useState<PexelsVideo | null>(null);
   const [videoUrl, setVideoUrl] = useState<string>('');
@@ -118,6 +120,9 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
         setError('Failed to load video: ' + errorMessage);
         // Don't show alert for better UX, just log the error
         console.error('Video Error: Could not load video from Pexels. Error: ' + errorMessage);
+        
+        // Call parent error handler to enable fallback
+        onError?.();
       } finally {
         setLoading(false);
       }
@@ -205,7 +210,7 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
         <Image
           source={{ uri: thumbnailUrl }}
           style={styles.blurBackdrop}
-          contentFit="cover"
+          resizeMode="cover"
           blurRadius={30}
         />
       )}
@@ -289,6 +294,8 @@ const PexelsVideoPost: React.FC<PexelsVideoPostProps> = ({
         onError={(error) => {
           console.error('Video playback error:', error);
           setError('Playback failed');
+          // Call parent error handler to enable fallback
+          onError?.();
         }}
         onLoad={(status) => {
           console.log('✅ VIDEO LOADED with PRE-ANALYSIS STRATEGY');

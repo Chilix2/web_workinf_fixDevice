@@ -206,6 +206,7 @@ export default function DesignerDuelGame({ onClose, onComplete, mode = 'free' }:
     
     // Animate selection
     scale.value = withSpring(1.1, {}, () => {
+      'worklet';
       scale.value = withSpring(1);
     });
 
@@ -229,6 +230,7 @@ export default function DesignerDuelGame({ onClose, onComplete, mode = 'free' }:
       setScore(prev => prev + pointsEarned);
       // Animate correct answer
       timerScale.value = withSpring(1.2, {}, () => {
+        'worklet';
         timerScale.value = withSpring(1);
       });
     }
@@ -264,6 +266,7 @@ export default function DesignerDuelGame({ onClose, onComplete, mode = 'free' }:
       
       // Animate swipe
       translateX.value = withSpring(direction === 'left' ? -20 : 20, {}, () => {
+        'worklet';
         translateX.value = withSpring(0);
       });
     }
@@ -444,6 +447,7 @@ export default function DesignerDuelGame({ onClose, onComplete, mode = 'free' }:
             <GestureDetector
               gesture={Gesture.Pan()
                 .onEnd((event) => {
+                  'worklet';
                   if (Math.abs(event.velocityX) > 500) {
                     if (event.velocityX > 0) {
                       runOnJS(handleSwipe)('left');

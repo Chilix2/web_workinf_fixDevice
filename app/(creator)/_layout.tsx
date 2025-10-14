@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Stack, useRouter, usePathname } from 'expo-router';
 import { useLocalSearchParams } from 'expo-router';
 import { getUserById } from '../../constants/mockData';
@@ -8,21 +8,35 @@ export default function CreatorLayout() {
   const router = useRouter();
   const pathname = usePathname();
   const user = getUserById(id as string);
+  const [isReady, setIsReady] = useState(false);
+
+  // Wait for router to be ready
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setIsReady(true);
+    }, 100); // Small delay to ensure router is mounted
+
+    return () => clearTimeout(timer);
+  }, []);
 
   // Handle initial routing based on user type
   useEffect(() => {
-    if (!user || !id) return;
+    if (!isReady || !user || !id || !router) return;
     
     const designerPath = `/(creator)/designer/${id}`;
     const userPath = `/(creator)/user/${id}`;
     
     // Only redirect if we're not already on the correct path
     if (user.isDesigner && !pathname.includes('/designer/')) {
-      router.replace(designerPath);
+      setTimeout(() => {
+        router.replace(designerPath);
+      }, 50);
     } else if (!user.isDesigner && !pathname.includes('/user/')) {
-      router.replace(userPath);
+      setTimeout(() => {
+        router.replace(userPath);
+      }, 50);
     }
-  }, [user, id, pathname, router]);
+  }, [isReady, user, id, pathname, router]);
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

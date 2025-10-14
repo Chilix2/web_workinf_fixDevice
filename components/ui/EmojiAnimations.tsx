@@ -73,8 +73,11 @@ const EmojiAnimation: React.FC<EmojiAnimationProps> = ({ reaction, onComplete })
       const fadeDelay = 1000 + Math.random() * 400; // Reduced delay and range
       opacity.value = withDelay(
         fadeDelay,
-        withTiming(0, { duration: 400 }, () => { // Faster fade duration
-          runOnJS(onComplete)(reaction.id);
+        withTiming(0, { duration: 400 }, (finished) => { // Faster fade duration
+          'worklet';
+          if (finished) {
+            runOnJS(onComplete)(reaction.id);
+          }
         })
       );
       

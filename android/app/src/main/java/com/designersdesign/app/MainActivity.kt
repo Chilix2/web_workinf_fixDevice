@@ -1,4 +1,4 @@
-package com.bolt.expo.starter
+package com.designersdesign.app
 import expo.modules.splashscreen.SplashScreenManager
 
 import android.os.Build

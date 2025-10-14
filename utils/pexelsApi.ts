@@ -93,10 +93,22 @@ export interface ContentInfo {
   source: 'pexels_video' | 'pexels_photo' | 'direct_url';
 }
 
+// Cache to prevent duplicate API calls
+const contentCache = new Map<string, ContentInfo>();
+const apiCallCache = new Map<number, Promise<any>>();
+
 /**
  * Smart content detection - analyzes URL/ID to determine the best content type
  */
 export const analyzeContent = async (identifier: string | number): Promise<ContentInfo> => {
+  const cacheKey = `${identifier}`;
+  
+  // Return cached result if available
+  if (contentCache.has(cacheKey)) {
+    console.log(`🚀 Using cached content for ${identifier}`);
+    return contentCache.get(cacheKey)!;
+  }
+
   // If it's a number, assume it's a Pexels ID - try photo first as most IDs in mock data are photos
   if (typeof identifier === 'number' || /^\d+$/.test(identifier.toString())) {
     const pexelsId = typeof identifier === 'number' ? identifier : parseInt(identifier.toString());
@@ -104,43 +116,49 @@ export const analyzeContent = async (identifier: string | number): Promise<Conte
     try {
       // Try to fetch as photo first (most common in our mock data)
       const photo = await getPexelsPhoto(pexelsId);
-      return {
+      const result = {
         id: `pexels_photo_${pexelsId}`,
-        type: 'image',
+        type: 'image' as const,
         pexelsId,
         url: photo.src.large,
         thumbnailUrl: photo.src.medium,
         aspectRatio: photo.width / photo.height,
-        quality: 'high',
-        source: 'pexels_photo'
+        quality: 'high' as const,
+        source: 'pexels_photo' as const
       };
+      contentCache.set(cacheKey, result);
+      return result;
     } catch (photoError) {
-      // If photo fetch fails, try as video
+      // If photo fetch fails, try as video (this is expected for video IDs)
       try {
         const video = await getPexelsVideo(pexelsId);
-        return {
+        const result = {
           id: `pexels_video_${pexelsId}`,
-          type: 'video',
+          type: 'video' as const,
           pexelsId,
           url: getBestVideoUrl(video),
           thumbnailUrl: getVideoThumbnail(video),
           aspectRatio: video.width / video.height,
-          quality: 'high',
-          source: 'pexels_video'
+          quality: 'high' as const,
+          source: 'pexels_video' as const
         };
+        contentCache.set(cacheKey, result);
+        return result;
       } catch (videoError) {
         // If both fail, return a fallback using the original URL pattern
         console.warn(`⚠️ Failed to fetch Pexels content ${pexelsId}, using fallback image`);
-        return {
+        const result = {
           id: `pexels_fallback_${pexelsId}`,
-          type: 'image',
+          type: 'image' as const,
           pexelsId,
           url: `https://images.pexels.com/photos/${pexelsId}/pexels-photo-${pexelsId}.jpeg?auto=compress&cs=tinysrgb&w=400&h=600&fit=crop`,
           thumbnailUrl: `https://images.pexels.com/photos/${pexelsId}/pexels-photo-${pexelsId}.jpeg?auto=compress&cs=tinysrgb&w=150&h=150&fit=crop`,
           aspectRatio: 400 / 600,
-          quality: 'medium',
-          source: 'pexels_fallback'
+          quality: 'medium' as const,
+          source: 'pexels_fallback' as const
         };
+        contentCache.set(cacheKey, result);
+        return result;
       }
     }
   }
@@ -194,22 +212,36 @@ export const analyzeContent = async (identifier: string | number): Promise<Conte
  * Get a specific video by ID from Pexels
  */
 export const getPexelsVideo = async (videoId: number): Promise<PexelsVideo> => {
-  try {
-    const response = await fetch(`${PEXELS_VIDEOS_URL}/videos/${videoId}`, {
-      headers: getHeaders(),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Pexels Video API error: ${response.status} - ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    console.log(`✅ Fetched Pexels video ${videoId}:`, data.width + 'x' + data.height, `${data.duration}s`);
-    return data;
-  } catch (error) {
-    console.error(`❌ Error fetching Pexels video ${videoId}:`, error);
-    throw error;
+  // Deduplicate API calls for the same video ID
+  if (apiCallCache.has(videoId)) {
+    console.log(`🚀 Using cached API call for video ${videoId}`);
+    return apiCallCache.get(videoId);
   }
+
+  const apiCall = (async () => {
+    try {
+      const response = await fetch(`${PEXELS_VIDEOS_URL}/videos/${videoId}`, {
+        headers: getHeaders(),
+      });
+
+      if (!response.ok) {
+        throw new Error(`Pexels Video API error: ${response.status} - ${response.statusText}`);
+      }
+
+      const data = await response.json();
+      console.log(`✅ Fetched Pexels video ${videoId}:`, data.width + 'x' + data.height, `${data.duration}s`);
+      return data;
+    } catch (error) {
+      console.error(`❌ Error fetching Pexels video ${videoId}:`, error);
+      throw error;
+    } finally {
+      // Remove from cache after completion to allow fresh calls later
+      setTimeout(() => apiCallCache.delete(videoId), 5000);
+    }
+  })();
+
+  apiCallCache.set(videoId, apiCall);
+  return apiCall;
 };
 
 /**
@@ -229,7 +261,10 @@ export const getPexelsPhoto = async (photoId: number): Promise<PexelsPhoto> => {
     console.log(`✅ Fetched Pexels photo ${photoId}:`, data.width + 'x' + data.height);
     return data;
   } catch (error) {
-    console.error(`❌ Error fetching Pexels photo ${photoId}:`, error);
+    // Don't log error for expected photo-to-video fallback attempts
+    if (error instanceof Error && !error.message.includes('404')) {
+      console.error(`❌ Error fetching Pexels photo ${photoId}:`, error);
+    }
     throw error;
   }
 };

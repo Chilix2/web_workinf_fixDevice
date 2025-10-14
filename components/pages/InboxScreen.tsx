@@ -103,6 +103,7 @@ export default function InboxScreen() {
   // Vertical pan gesture for dismissing cards
   const verticalPanGesture = Gesture.Pan()
     .onUpdate((event) => {
+      'worklet';
       // Only handle vertical movement
       if (Math.abs(event.translationY) > Math.abs(event.translationX)) {
         translateY.value = event.translationY;
@@ -111,11 +112,13 @@ export default function InboxScreen() {
       }
     })
     .onEnd((event) => {
+      'worklet';
       const shouldDismiss = Math.abs(event.translationY) > 100 || Math.abs(event.velocityY) > 500;
       
       if (shouldDismiss && Math.abs(event.translationY) > Math.abs(event.translationX)) {
         const direction = event.translationY > 0 ? 1 : -1;
         translateY.value = withTiming(direction * height, { duration: 300 }, () => {
+          'worklet';
           runOnJS(setShowChallengeCards)(false);
         });
         opacity.value = withTiming(0, { duration: 300 });
@@ -128,15 +131,18 @@ export default function InboxScreen() {
   // Horizontal pan gesture for swiping between cards
   const horizontalPanGesture = Gesture.Pan()
     .onStart(() => {
+      'worklet';
       cardScale.value = withSpring(0.95);
     })
     .onUpdate((event) => {
+      'worklet';
       // Only handle horizontal movement
       if (Math.abs(event.translationX) > Math.abs(event.translationY)) {
         translateX.value = event.translationX;
       }
     })
     .onEnd((event) => {
+      'worklet';
       cardScale.value = withSpring(1);
       
       const shouldSwipe = Math.abs(event.velocityX) > 800 || Math.abs(event.translationX) > 80;

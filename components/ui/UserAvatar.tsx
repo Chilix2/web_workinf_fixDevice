@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image } from 'expo-image';
+import { Image } from 'react-native';
 import { useTheme } from '../../hooks/useTheme';
 import Svg, { Circle, Rect, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { getUserStoryPresence, getStoryRingColors } from '../../utils/storyPresence';
@@ -141,8 +141,7 @@ export function UserAvatar({
                 width: D,
                 height: D,
               }}
-              contentFit="cover"
-              transition={300}
+              resizeMode="cover"
             />
           </View>
         </View>
@@ -164,8 +163,7 @@ export function UserAvatar({
               width: effectiveSize,
               height: effectiveSize,
             }}
-            contentFit="cover"
-            transition={300}
+            resizeMode="cover"
           />
         </View>
       );
@@ -179,12 +177,7 @@ export function UserAvatar({
   const containerSize = (effectiveStoryStatus !== 'none' && showStoryRing) ? D + 2 * (R + G) : effectiveSize;
   
   return (
-    <TouchableOpacity
-      onPress={onPress}
-      disabled={!onPress}
-      style={[containerStyle]}
-      activeOpacity={0.7}
-    >
+    <View style={[containerStyle]}>
       <View style={[
         { 
           alignItems: 'center', 
@@ -201,7 +194,7 @@ export function UserAvatar({
           {renderAvatar()}
           
           {/* Add Story Button - Only show when current user has no stories */}
-          {showAddButton && user.isCurrentUser && effectiveStoryStatus === 'none' && (
+          {showAddButton && user.isCurrentUser && effectiveStoryStatus === 'none' && onAddStory && (
             <TouchableOpacity
               onPress={onAddStory}
               style={{
@@ -261,7 +254,7 @@ export function UserAvatar({
           </View>
         )}
       </View>
-    </TouchableOpacity>
+    </View>
   );
 }
 

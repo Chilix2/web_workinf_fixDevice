@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useMemo, useEffect } from 'react';
-import { View, Text, StyleSheet, FlatList, Dimensions, RefreshControl, Animated, PanGestureHandler, State, Platform, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, RefreshControl, Platform, TouchableOpacity } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,8 +11,12 @@ import Reanimated, {
   withTiming,
   runOnJS,
   interpolate,
-  Extrapolation
+  Extrapolation,
+  useAnimatedScrollHandler
 } from 'react-native-reanimated';
+
+// Create AnimatedFlatList for Reanimated compatibility
+const AnimatedFlatList = Reanimated.FlatList;
 import { X } from 'lucide-react-native';
 import StoryBar from '../../components/ui/StoryBar';
 import MiniStoryBar from '../../components/ui/MiniStoryBar';
@@ -23,11 +27,19 @@ import CommentBottomSheet from '../../components/ui/CommentBottomSheet';
 import ShareBottomSheet from '../../components/ui/ShareBottomSheet';
 import { useUIStore } from '../../store/ui';
 import { getPosts, getUserById as getUser, likePost, dislikePost, followUser, unfollowUser } from '../../lib/data-provider';
-import { Post, User } from '../../lib/data-provider';
+import { Post } from '../../lib/data-provider';
+import { User } from '../../constants/mockData';
 import { hasActiveStory } from '../../constants/mockData';
 import { activeTheme } from '../../constants/themes';
 import { responsiveSizes, screenWidth, screenHeight, isSmallScreen } from '../../utils/screenUtils';
+import { useTikTokLayout } from '../../hooks/useTikTokLayout';
 import { TIKTOK_LAYOUT } from '../../constants/tiktokLayout';
+
+// Import StoryBar height constant
+const STORY_BAR_HEIGHT = 120; // Match the height from StoryBar.tsx
+
+// Calculate PostCard 5:6 aspect ratio height for preview
+const POSTCARD_5_6_HEIGHT = screenWidth * (6/5); // 5:6 aspect ratio height for first post preview
 
 // Three-state view system
 type ViewState = 'initial' | 'fullscreen' | 'content-only';
@@ -38,6 +50,19 @@ export default function HomePage() {
   const [showComments, setShowComments] = useState(false);
   const [selectedCommentPost, setSelectedCommentPost] = useState<string | null>(null);
   const [followingUsers, setFollowingUsers] = useState<{ [key: string]: boolean }>({});
+  
+  // Use industry-standard responsive layout hook
+  const layout = useTikTokLayout();
+  
+  // Simple clean styles - no blocking
+  const dynamicStyles = useMemo(() => StyleSheet.create({
+    postContainer: {
+      // Empty container for fullscreen - let PostCard handle its own size
+    },
+    firstPostContainer: {
+      // Empty container for initial view - let PostCard handle its own size
+    },
+  }), [layout]);
   
   // UI Store for overlay management
   const { openOverlay } = useUIStore();
@@ -52,13 +77,14 @@ export default function HomePage() {
     setStoryList(newStoryList);
   }, []);
   
-  // Animation refs
-  const storyBarAnimation = useRef(new Animated.Value(0)).current;
-  const scrollY = useRef(new Animated.Value(0)).current;
-  const lastScrollY = useRef(0);
-  const contentOpacity = useRef(new Animated.Value(1)).current;
-  // Long press is now handled by the longPressGesture
-  const startY = useRef<number>(0);
+  // Reanimated shared values for animations
+  const storyBarAnimation = useSharedValue(0);
+  const scrollY = useSharedValue(0);
+  const lastScrollY = useSharedValue(0); // Convert to shared value to avoid worklet errors
+  // Shared value for content opacity
+  const contentOpacity = useSharedValue(1.0); // Explicitly ensure it's a number
+  // Convert to shared value to avoid worklet errors
+  const startY = useSharedValue(0);
   
   // Reanimated shared values for TikTok-style transition
   const transitionProgress = useSharedValue(0); // 0 = S0, 1 = S1
@@ -95,8 +121,12 @@ export default function HomePage() {
       Extrapolation.CLAMP
     );
     
+    // Ensure opacity is always a number to prevent "expected dynamic type" errors
+    const opacity = typeof contentOpacity.value === 'number' ? contentOpacity.value : 1.0;
+    
     return {
       transform: [{ scale }],
+      opacity: opacity,
     };
   });
 
@@ -119,23 +149,25 @@ export default function HomePage() {
   const [regularPosts, setRegularPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState(true);
   
-  // When index changes, check if new post is video and adjust view state
+  // When index changes, log the current post for debugging
   useEffect(() => {
     const currentPost = regularPosts[currentIndex];
     if (currentPost) {
       const isVideoPost = currentPost.mediaType === 'video' || currentPost.pexelsVideoId;
-      if (isVideoPost && viewState === 'initial') {
-        // Videos should always be in fullscreen mode
-        setViewState('fullscreen');
-        transitionProgress.value = withSpring(1, {
-          damping: 20,
-          stiffness: 90,
-        });
-      }
+      console.log(`📱 Current post ${currentIndex + 1}:`, {
+        id: currentPost.id,
+        isVideo: isVideoPost,
+        mediaType: currentPost.mediaType,
+        pexelsVideoId: currentPost.pexelsVideoId,
+        viewState: viewState
+      });
+      
+      // Remove automatic fullscreen transition for videos
+      // Let users control view states via gestures for better UX
     }
   }, [currentIndex, regularPosts, viewState]);
   
-  const flatListRef = useRef<FlatList>(null);
+  const flatListRef = useRef<any>(null);
   const insets = useSafeAreaInsets();
   const postCardRefs = useRef<{ [key: string]: any }>({});
 
@@ -148,15 +180,9 @@ export default function HomePage() {
         const filteredPosts = postsData.filter(post => !post.isStory);
         setRegularPosts(filteredPosts);
         
-        // If the first post is a video, start in fullscreen mode
-        if (filteredPosts.length > 0) {
-          const firstPost = filteredPosts[0];
-          if (firstPost.mediaType === 'video' || firstPost.pexelsVideoId) {
-            // Videos should always be in fullscreen mode
-            setViewState('fullscreen');
-            transitionProgress.value = 1;
-          }
-        }
+        // Always start in initial view state for proper TikTok-style layout
+        setViewState('initial');
+        transitionProgress.value = 0;
       } catch (error) {
         console.error('Failed to load posts:', error);
       } finally {
@@ -202,6 +228,23 @@ export default function HomePage() {
     setShowComments(false);
     setSelectedCommentPost(null);
   }, []);
+
+  // Helper functions to avoid ref access in worklets
+  const toggleMuteForPost = useCallback((postId: string) => {
+    const postCardRef = postCardRefs.current[postId];
+    if (postCardRef && postCardRef.toggleMute) {
+      postCardRef.toggleMute();
+    }
+  }, []);
+
+  const scrollToPost = useCallback((index: number, animated: boolean = true) => {
+    if (flatListRef.current && index >= 0 && index < regularPosts.length) {
+      flatListRef.current.scrollToIndex({
+        index,
+        animated,
+      });
+    }
+  }, [regularPosts.length]);
 
   // New comment handler using UI store
   const handleCommentBottomSheet = useCallback((postId: string) => {
@@ -268,9 +311,11 @@ export default function HomePage() {
   // TikTok-style gesture transition
   const transitionGesture = Gesture.Pan()
     .onStart(() => {
+      'worklet';
       gestureActive.value = true;
     })
     .onUpdate((event) => {
+      'worklet';
       if (viewState === 'initial') {
         // Swipe up to go to fullscreen
         const progress = Math.max(0, Math.min(1, -event.translationY / 200));
@@ -282,6 +327,7 @@ export default function HomePage() {
       }
     })
     .onEnd((event) => {
+      'worklet';
       gestureActive.value = false;
       
       if (viewState === 'initial') {
@@ -292,6 +338,7 @@ export default function HomePage() {
             damping: 20,
             stiffness: 90,
           }, () => {
+            'worklet';
             runOnJS(setViewState)('fullscreen');
             runOnJS(setShowMiniStoryBar)(true);
           });
@@ -306,6 +353,7 @@ export default function HomePage() {
             damping: 20,
             stiffness: 90,
           }, () => {
+            'worklet';
             runOnJS(setViewState)('initial');
             runOnJS(setShowMiniStoryBar)(false);
           });
@@ -319,6 +367,7 @@ export default function HomePage() {
   const transitionToFullscreen = useCallback(() => {
     if (viewState === 'initial') {
       setViewState('fullscreen');
+      viewStateSV.value = 1; // Keep mirror hot
       setShowMiniStoryBar(true); // Show MiniStoryBar in View 2
       
       // Use Reanimated for smooth transition
@@ -332,34 +381,33 @@ export default function HomePage() {
   const transitionToContentOnly = useCallback(() => {
     if (viewState === 'fullscreen') {
       setViewState('content-only');
+      viewStateSV.value = 2; // Keep mirror hot
       
-      // Fade out all UI chrome (linear fade, 120ms)
-      Animated.timing(contentOpacity, {
-        toValue: 0,
-        duration: 120,
-        useNativeDriver: true,
-      }).start();
+      // Fade out all UI chrome using Reanimated
+      contentOpacity.value = withTiming(0, { duration: 120 }, () => {
+        'worklet';
+        // Animation complete
+      });
     }
   }, [viewState, contentOpacity]);
 
   const transitionBackToFullscreen = useCallback(() => {
     if (viewState === 'content-only') {
       setViewState('fullscreen');
+      viewStateSV.value = 1; // Keep mirror hot
       
-      // Fade in all UI chrome (120ms)
-      Animated.timing(contentOpacity, {
-        toValue: 1,
-        duration: 120,
-        useNativeDriver: true,
-      }).start();
+      // Fade in all UI chrome using Reanimated
+      contentOpacity.value = withTiming(1, { duration: 120 }, () => {
+        'worklet';
+        // Animation complete
+      });
     }
   }, [viewState, contentOpacity]);
 
   const transitionToInitial = useCallback(() => {
-    console.log('transitionToInitial called, current viewState:', viewState);
-    
     // Direct state updates
     setViewState('initial');
+    viewStateSV.value = 0; // Keep mirror hot
     setShowMiniStoryBar(false);
     
     // Use Reanimated for smooth transition
@@ -368,12 +416,11 @@ export default function HomePage() {
       stiffness: 90,
     });
     
-    // Ensure UI chrome is visible
-    Animated.timing(contentOpacity, {
-      toValue: 1,
-      duration: 120,
-      useNativeDriver: true,
-    }).start();
+    // Ensure UI chrome is visible using Reanimated
+    contentOpacity.value = withTiming(1, { duration: 120 }, () => {
+      'worklet';
+      // Animation complete
+    });
   }, [transitionProgress, contentOpacity, viewState]);
 
   const handleViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: any[] }) => {
@@ -387,35 +434,43 @@ export default function HomePage() {
     itemVisiblePercentThreshold: 50,
   }).current;
 
-  // TikTok-style scroll handling with three-state transitions
-  const handleScroll = Animated.event(
-    [{ nativeEvent: { contentOffset: { y: scrollY } } }],
-    {
-      useNativeDriver: false, // Set to false for React Native Web compatibility
-      listener: (event: any) => {
-        const currentScrollY = event.nativeEvent.contentOffset.y;
-        const diff = currentScrollY - lastScrollY.current;
-        const velocity = Math.abs(diff);
-        
-        // Calculate thresholds based on PostCard height
-        const cardHeight = screenHeight;
-        const distanceThreshold = cardHeight * 0.08; // Lower threshold for quicker transition
-        const velocityThreshold = 300; // Lower velocity threshold for more responsive transition
-        
-        // S0 → S1 transition logic - transition immediately when scrolling starts
-        if (viewState === 'initial' && currentScrollY > 5) {
-          transitionToFullscreen();
-        }
-        
-        // Only return to initial state if user scrolls up past the first card
-        if (currentScrollY < -50 && viewState === 'fullscreen') {
-          transitionToInitial();
-        }
-        
-        lastScrollY.current = currentScrollY;
-      },
-    }
-  );
+  // Shared value mirror for viewState (for worklet compatibility)
+  // 0 = initial, 1 = fullscreen, 2 = content-only
+  const viewStateSV = useSharedValue<0|1|2>(0);
+  
+  // Keep mirror in sync with React state
+  useEffect(() => {
+    viewStateSV.value = viewState === 'initial' ? 0 : viewState === 'fullscreen' ? 1 : 2;
+  }, [viewState]);
+
+  // TikTok-style scroll handling with three-state transitions - converted back to worklet with mirror
+  const handleScroll = useAnimatedScrollHandler({
+    onScroll: (event) => {
+      'worklet';
+      const currentScrollY = event.contentOffset.y;
+      scrollY.value = currentScrollY;
+      
+      const diff = currentScrollY - lastScrollY.value;
+      const velocity = Math.abs(diff);
+      
+      // Calculate thresholds based on PostCard height
+      const cardHeight = layout.fullScreenHeight; // Use dynamic height
+      const distanceThreshold = cardHeight * 0.08; // Lower threshold for quicker transition
+      const velocityThreshold = 300; // Lower velocity threshold for more responsive transition
+      
+      // S0 → S1 transition logic - use shared value mirror
+      if (viewStateSV.value === 0 && currentScrollY > 5) {
+        runOnJS(transitionToFullscreen)();
+      }
+      
+      // Only return to initial state if user scrolls up past the first card
+      if (viewStateSV.value === 1 && currentScrollY < -50) {
+        runOnJS(transitionToInitial)();
+      }
+      
+      lastScrollY.value = currentScrollY;
+    },
+  });
 
   // Single tap gesture handling
   const handleSingleTap = useCallback((x: number, y: number) => {
@@ -426,14 +481,11 @@ export default function HomePage() {
     if (isVideoPost) {
       // For videos, only handle mute/unmute on tap
       if (viewState === 'fullscreen' || viewState === 'initial') {
-        const screenThird = screenWidth / 3;
+        const screenThird = layout.screenWidth / 3; // Use dynamic screen width
         if (x > screenThird && x < screenThird * 2) {
           // Center third - toggle mute
           console.log('🔊 Toggle video mute for post:', currentPost.id);
-          const postCardRef = postCardRefs.current[currentPost.id];
-          if (postCardRef && postCardRef.toggleMute) {
-            postCardRef.toggleMute();
-          }
+          runOnJS(toggleMuteForPost)(currentPost.id);
         }
       }
       return; // Don't change view states for videos
@@ -444,7 +496,7 @@ export default function HomePage() {
       // In initial view, tap transitions to fullscreen
       transitionToFullscreen();
     } else if (viewState === 'fullscreen') {
-      const screenThird = screenWidth / 3;
+      const screenThird = layout.screenWidth / 3; // Use dynamic screen width
       
       if (x > screenThird && x < screenThird * 2) {
         // Center third - different behavior for video vs image
@@ -453,10 +505,7 @@ export default function HomePage() {
           if (currentPost.mediaType === 'video' || currentPost.pexelsVideoId) {
             // Video: mute/unmute functionality - trigger via PostCard's toggleMute
             console.log('🔊 Toggle video mute for post:', currentPost.id);
-            const postCardRef = postCardRefs.current[currentPost.id];
-            if (postCardRef && postCardRef.toggleMute) {
-              postCardRef.toggleMute();
-            }
+            runOnJS(toggleMuteForPost)(currentPost.id);
             // IMPORTANT: Return here to prevent any view state changes for videos
             return;
           } else {
@@ -510,12 +559,13 @@ export default function HomePage() {
     .numberOfTaps(1)
     .maxDuration(250)
     .onStart((event) => {
+      'worklet';
       // Only handle tap if not in the action button area (right side in fullscreen)
-      if (viewState === 'fullscreen' && event.x > screenWidth - 80) {
+      if (viewState === 'fullscreen' && event.x > layout.screenWidth - 80) { // Use dynamic screen width
         // Ignore taps in the action button area (right 80px)
         return;
       }
-      handleSingleTap(event.x, event.y);
+      runOnJS(handleSingleTap)(event.x, event.y);
     });
 
   // Double tap gesture for liking posts
@@ -523,16 +573,18 @@ export default function HomePage() {
     .numberOfTaps(2)
     .maxDuration(300)
     .onStart((event) => {
+      'worklet';
       // Double tap anywhere on video/image to like
-      handleDoubleTap(event.x, event.y);
+      runOnJS(handleDoubleTap)(event.x, event.y);
     });
 
   // Long press gesture for videos to enter S2
   const longPressGesture = Gesture.LongPress()
     .minDuration(500) // 500ms to distinguish from single tap
     .onStart((event) => {
+      'worklet';
       // Only handle long press if not in the action button area
-      if (viewState === 'fullscreen' && event.x > screenWidth - 80) {
+      if (viewState === 'fullscreen' && event.x > layout.screenWidth - 80) { // Use dynamic screen width
         return;
       }
       
@@ -541,7 +593,7 @@ export default function HomePage() {
         const currentPost = regularPosts[currentIndex];
         if (currentPost && (currentPost.mediaType === 'video' || currentPost.pexelsVideoId)) {
           console.log('⏳ Long press on video - entering S2');
-          transitionToContentOnly();
+          runOnJS(transitionToContentOnly)();
         }
       }
     });
@@ -549,13 +601,15 @@ export default function HomePage() {
   // Pinch gesture for zoom (activates S2)
   const pinchGesture = Gesture.Pinch()
     .onStart((event) => {
-      // Pinch to zoom activates S2 for both images and videos
-      if (viewState === 'fullscreen') {
+      'worklet';
+      // Pinch to zoom activates S2 for both images and videos - use shared value mirror
+      if (viewStateSV.value === 1) {
         console.log('🔍 Pinch gesture detected - entering S2');
-        transitionToContentOnly();
+        runOnJS(transitionToContentOnly)();
       }
     })
     .onUpdate((event) => {
+      'worklet';
       // TODO: Implement actual zoom functionality
       // For now, just entering S2 is sufficient
     });
@@ -563,21 +617,23 @@ export default function HomePage() {
   // Swipe gestures for navigation and interactions
   const swipeGesture = Gesture.Pan()
     .onStart((event) => {
+      'worklet';
       // Track starting position for all view states
-      startY.current = event.y;
+      startY.value = event.y;
     })
     .onUpdate((event) => {
+      'worklet';
       // Different behavior based on view state
       if (viewState === 'content-only') {
         // In S2: Only allow horizontal swipes (left/right), no vertical
         return;
       } else if (viewState === 'initial' && event.translationY < 0) {
         // S0: Swiping up - prepare to transition to fullscreen
-        const progress = Math.min(1, Math.abs(event.translationY) / (screenHeight * 0.15));
+        const progress = Math.min(1, Math.abs(event.translationY) / (layout.screenHeight * 0.15)); // Use dynamic height
         // Could add visual feedback here based on progress
       } else if (viewState === 'fullscreen' && event.translationY > 0) {
         // S1: Swiping down - prepare to transition back to initial
-        const progress = Math.min(1, event.translationY / (screenHeight * 0.15));
+        const progress = Math.min(1, event.translationY / (layout.screenHeight * 0.15)); // Use dynamic height
         // Could add visual feedback here based on progress
       } else if (viewState === 'fullscreen' && 
           event.x < 50 + event.translationX && // Still tracking from left edge area
@@ -595,74 +651,62 @@ export default function HomePage() {
       if (isVideoPost) {
         // Only allow vertical swipes for post navigation
         if (Math.abs(event.translationY) > Math.abs(event.translationX)) {
-          if (event.translationY < -screenHeight * 0.1) {
+          if (event.translationY < -layout.screenHeight * 0.1) { // Use dynamic height
             // Swipe up: Next post
-            if (currentIndex < regularPosts.length - 1 && flatListRef.current) {
-              flatListRef.current.scrollToIndex({
-                index: currentIndex + 1,
-                animated: true,
-              });
+            if (currentIndex < regularPosts.length - 1) {
+              runOnJS(scrollToPost)(currentIndex + 1, true);
             }
-          } else if (event.translationY > screenHeight * 0.1) {
+          } else if (event.translationY > layout.screenHeight * 0.1) { // Use dynamic height
             // Swipe down: Previous post
-            if (currentIndex > 0 && flatListRef.current) {
-              flatListRef.current.scrollToIndex({
-                index: currentIndex - 1,
-                animated: true,
-              });
+            if (currentIndex > 0) {
+              runOnJS(scrollToPost)(currentIndex - 1, true);
             }
           }
         }
         return; // Don't change view states for videos
       }
       
-      // Handle gestures based on view state (for images only)
-      if (viewState === 'content-only') {
+      // Handle gestures based on view state (for images only) - use shared value mirror
+      if (viewStateSV.value === 2) {
         // S2: Handle horizontal swipes only
         if (Math.abs(event.translationX) > Math.abs(event.translationY)) {
           // Horizontal swipe detected
-          if (event.translationX < -screenWidth * 0.2) {
+          if (event.translationX < -layout.screenWidth * 0.2) { // Use dynamic width
             // Left swipe: Go to creator profile
-            handleLeftSwipeToProfile();
-          } else if (event.translationX > screenWidth * 0.2) {
+            runOnJS(handleLeftSwipeToProfile)();
+          } else if (event.translationX > layout.screenWidth * 0.2) { // Use dynamic width
             // Right swipe: Go back to S1 (fullscreen)
-            transitionBackToFullscreen();
+            runOnJS(transitionBackToFullscreen)();
           }
         }
         return;
       }
       
       // S0: Handle vertical swipes for view transitions (images only)
-      if (viewState === 'initial' && 
-          event.translationY < -screenHeight * 0.1) { // Swiped up at least 10% of screen height
-        transitionToFullscreen();
+      if (viewStateSV.value === 0 && 
+          event.translationY < -layout.screenHeight * 0.1) { // Use dynamic height - Swiped up at least 10% of screen height
+        runOnJS(transitionToFullscreen)();
       }
       // S1: Handle both vertical and horizontal swipes
-      else if (viewState === 'fullscreen') {
+      else if (viewStateSV.value === 1) {
         // Check if it's primarily a vertical or horizontal swipe
         const isVerticalSwipe = Math.abs(event.translationY) > Math.abs(event.translationX);
         
         if (isVerticalSwipe) {
           // Vertical swipes: Post navigation
-          if (event.translationY < -screenHeight * 0.1) {
+          if (event.translationY < -layout.screenHeight * 0.1) { // Use dynamic height
             // Swipe up: Next post
-            if (currentIndex < regularPosts.length - 1 && flatListRef.current) {
-              flatListRef.current.scrollToIndex({
-                index: currentIndex + 1,
-                animated: true,
-              });
+            if (currentIndex < regularPosts.length - 1) {
+              runOnJS(scrollToPost)(currentIndex + 1, true);
             }
-          } else if (event.translationY > screenHeight * 0.1) {
+          } else if (event.translationY > layout.screenHeight * 0.1) { // Use dynamic height
             // Swipe down: Previous post OR back to initial view if at first post
-            if (currentIndex > 0 && flatListRef.current) {
+            if (currentIndex > 0) {
               // Go to previous post
-              flatListRef.current.scrollToIndex({
-                index: currentIndex - 1,
-                animated: true,
-              });
+              runOnJS(scrollToPost)(currentIndex - 1, true);
             } else {
               // At first post, go back to initial view
-              transitionToInitial();
+              runOnJS(transitionToInitial)();
             }
           }
         } else {
@@ -676,12 +720,12 @@ export default function HomePage() {
           }
           
           // For images only: Horizontal swipes
-          if (event.translationX < -screenWidth * 0.2) {
+          if (event.translationX < -layout.screenWidth * 0.2) { // Use dynamic width
             // Left swipe: Go to creator profile
-            handleLeftSwipeToProfile();
-          } else if (event.x < 50 && event.translationX > screenWidth * 0.3 && Platform.OS !== 'web') {
+            runOnJS(handleLeftSwipeToProfile)();
+          } else if (event.x < 50 && event.translationX > layout.screenWidth * 0.3 && Platform.OS !== 'web') { // Use dynamic width
             // iOS-style back gesture (left edge swipe right)
-            transitionToInitial();
+            runOnJS(transitionToInitial)();
           }
         }
       }
@@ -690,22 +734,40 @@ export default function HomePage() {
   const renderPost = ({ item: post, index }: { item: any, index: number }) => {
     // For now, use the user data from the post object (which includes username, avatar)
     // In a real app, you might want to pre-load user data or use a different approach
-    const user = {
+    const user: User = {
       id: post.userId,
       username: post.username,
-      avatar: post.avatar,
       name: post.username,
+      avatar: post.avatar,
+      bio: '',
+      quote: '',
+      followerCount: 0,
+      followingCount: 0,
+      postCount: 0,
+      dcPoints: 0,
+      isDesigner: false,
+      impressions: 0,
+      isAd: false,
+      isCurrentUser: false,
     };
     if (!user) return null;
 
+    // Debug logging for first post
+    if (index === 0) {
+      console.log(`🎯 Rendering first post (index ${index}):`, {
+        postId: post.id,
+        viewState: viewState,
+        isVideo: post.mediaType === 'video' || post.pexelsVideoId,
+        containerStyle: viewState === 'initial' && index === 0 ? 'firstPostContainer' : 'regular'
+      });
+    }
+
+    // Skip ALL posts in initial view - no PostCards shown
+    if (viewState === 'initial') {
+      return null;
+    }
+
     return (
-      <View 
-        style={[
-          styles.postContainer,
-          // Add special styling for first post in initial view
-          viewState === 'initial' && index === 0 && styles.firstPostContainer
-        ]}
-      >
         <PostCard
           ref={(ref) => {
             if (ref) {
@@ -726,112 +788,8 @@ export default function HomePage() {
           transitionProgress={transitionProgress}
           onExitFullscreen={transitionToInitial}
           isActive={index === currentIndex} // Video plays only for currently visible post
+          isFirstPost={false} // No special first post handling
         />
-        
-        {/* Close Button - Separate from PostCard to ensure it works */}
-        {viewState === 'fullscreen' && (
-          <Animated.View
-            style={{
-              position: 'absolute',
-              top: insets.top + 16,
-              right: 16,
-              zIndex: 10000,
-              elevation: 1000,
-              opacity: contentOpacity,
-            }}
-          >
-            <TouchableOpacity
-              style={{
-                width: 44,
-                height: 44,
-                borderRadius: 22,
-                backgroundColor: 'rgba(0, 0, 0, 0.6)',
-                justifyContent: 'center',
-                alignItems: 'center',
-                shadowColor: '#000',
-                shadowOffset: { width: 0, height: 2 },
-                shadowOpacity: 0.3,
-                shadowRadius: 4,
-                elevation: 5,
-              }}
-              onPress={() => {
-                // Add haptic feedback if available
-                if (Platform.OS !== 'web' && Haptics) {
-                  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                }
-                transitionToInitial();
-              }}
-              hitSlop={{ top: 20, bottom: 20, left: 20, right: 20 }}
-              activeOpacity={0.5}
-            >
-              <X size={28} color="white" strokeWidth={2.5} />
-            </TouchableOpacity>
-          </Animated.View>
-        )}
-        
-        {/* Mini StoryBar overlay for fullscreen mode */}
-        {showMiniStoryBar && viewState === 'fullscreen' && (
-          <Animated.View style={{ 
-            opacity: contentOpacity,
-            position: 'absolute',
-            top: insets.top + 10, // Position below status bar with some padding
-            left: 0,
-            right: 0,
-            zIndex: 50, // Reduced z-index to not interfere with PostCard interaction
-            pointerEvents: 'box-none', // Allow touches to pass through to PostCard
-          }}>
-            <MiniStoryBar
-              onPressStory={(usernameOrId: string) => {
-                // When clicking mini story, return to S0 with current post as first
-                console.log('📱 MiniStoryBar: Story pressed, returning to S0');
-                
-                // Scroll to current post index first
-                if (flatListRef.current && currentIndex > 0) {
-                  flatListRef.current.scrollToIndex({
-                    index: currentIndex,
-                    animated: false,
-                  });
-                }
-                
-                // Transition back to S0
-                transitionToInitial();
-                
-                // Then navigate to story viewer after transition
-                setTimeout(() => {
-                  router.push(`/(stories)/${usernameOrId}`);
-                }, 300);
-              }}
-              onUserPress={async (userId) => {
-                // Same behavior - return to S0 first
-                console.log('📱 MiniStoryBar: User pressed, returning to S0');
-                
-                // Scroll to current post
-                if (flatListRef.current && currentIndex > 0) {
-                  flatListRef.current.scrollToIndex({
-                    index: currentIndex,
-                    animated: false,
-                  });
-                }
-                
-                // Transition back to S0
-                transitionToInitial();
-                
-                // Then navigate after transition
-                setTimeout(async () => {
-                  const user = await getUser(userId);
-                  if (user && hasActiveStory(userId)) {
-                    router.push(`/(stories)/${userId}`);
-                  } else {
-                    router.push(`/(creator)/${userId}`);
-                  }
-                }, 300);
-              }}
-              maxVisible={5}
-              storyList={storyList} // Use same story list as StoryBar
-            />
-          </Animated.View>
-        )}
-      </View>
     );
   };
 
@@ -843,9 +801,9 @@ export default function HomePage() {
     );
   }
 
-  // Close button for content-only view
+  // Close button for content-only view - iOS only (Android uses hardware back button)
   const renderCloseButton = () => {
-    if (viewState === 'content-only') {
+    if (viewState === 'content-only' && Platform.OS === 'ios') {
       return (
         <TouchableOpacity
           style={{
@@ -869,54 +827,36 @@ export default function HomePage() {
     return null;
   };
 
+  // Initial view - render StoryBar as top layer with absolute positioning
+  if (viewState === 'initial') {
+    return (
+      <View style={{ 
+        flex: 1, 
+        backgroundColor: '#000000',
+      }}>
+        <StoryBar
+          scrollY={scrollY}
+          onPressStory={(usernameOrId: string) => {
+            try {
+              router.push(`/story/${usernameOrId}`);
+            } catch (error) {
+              console.error('🚫 HomePage: Navigation error:', error);
+            }
+          }}
+          onUserPress={(userId: string) => {
+            handleUserPress(userId);
+          }}
+          onStoryListChange={(storyList) => {
+            // Story list updated
+          }}
+        />
+      </View>
+    );
+  }
+
+  // Fullscreen view - with container for complex layout
   return (
     <View style={[styles.container, themeStyles.container]}>
-      {/* Story Bar - Outside GestureDetector to prevent blocking */}
-      {viewState === 'initial' && (
-        <Reanimated.View 
-          style={[
-            styles.storyBarContainer,
-            {
-              position: 'absolute',
-              top: insets.top, // Start below safe area instead of using padding
-              left: 0,
-              right: 0,
-              zIndex: 1000, // Much higher z-index to be above gesture detector
-              elevation: 1000, // Android elevation
-            },
-            storyBarAnimatedStyle
-          ]}
-        >
-            <StoryBar
-              onPressStory={(usernameOrId: string) => {
-                console.log('🚀 HomePage: onPressStory called with:', usernameOrId);
-                console.log('🚀 HomePage: Navigating to:', `/(stories)/${usernameOrId}`);
-                
-                try {
-                  // Navigate to story viewer using simple route (no group)
-                  console.log('🚀 HomePage: Navigating to story viewer');
-                  console.log('🚀 HomePage: Using simple route:', `/story/${usernameOrId}`);
-                  router.push(`/story/${usernameOrId}`);
-                  console.log('🚀 HomePage: Story navigation called successfully');
-                } catch (error) {
-                  console.error('🚀 HomePage: Navigation error:', error);
-                  // Fallback to test route if story route fails
-                  router.push('/(stories)/test');
-                }
-              }}
-            onUserPress={async (userId) => {
-              const user = await getUser(userId);
-              if (user && hasActiveStory(userId)) {
-                router.push(`/(stories)/${userId}`);
-              } else {
-                router.push(`/(creator)/${userId}`);
-              }
-            }}
-            onStoryListChange={handleStoryListChange} // Pass story list to MiniStoryBar
-          />
-        </Reanimated.View>
-      )}
-
       <GestureDetector gesture={Gesture.Simultaneous(
         transitionGesture, 
         Gesture.Race(doubleTapGesture, longPressGesture, singleTapGesture), 
@@ -926,81 +866,49 @@ export default function HomePage() {
         <Reanimated.View style={[styles.container, themeStyles.container, contentAnimatedStyle]}>
           {/* Close Button for Content-Only View */}
           {renderCloseButton()}
-      
-
-      {/* Posts List - TikTok Friends Tab Style */}
-      {/* Background layer with rounded corners */}
-      {viewState === 'initial' && (
-        <View style={{
-          position: 'absolute',
-          top: TIKTOK_LAYOUT.storyBar.height + 20,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          backgroundColor: '#000000',
-          borderTopLeftRadius: 20,
-          borderTopRightRadius: 20,
-          zIndex: 50, // Above the FlatList background but below the content
-        }} />
-      )}
-
-      {/* Transition background for S0.5 - only covers story bar area */}
-      <Reanimated.View style={[
-        {
-          position: 'absolute',
-          top: 0,
-          left: 0,
-          right: 0,
-          height: TIKTOK_LAYOUT.storyBar.height + 20,
-          backgroundColor: '#000000',
-          zIndex: 45, // Above story bar but below content
-        },
-        transitionBackgroundStyle
-      ]} />
-      
-      <FlatList
+          
+          <AnimatedFlatList
         ref={flatListRef}
         data={regularPosts}
         renderItem={renderPost}
         keyExtractor={(item) => item.id}
         showsVerticalScrollIndicator={false}
-        decelerationRate={viewState === 'fullscreen' ? 0.994 : "normal"} // TikTok-like fast snap
-        snapToInterval={viewState === 'fullscreen' ? screenHeight - responsiveSizes.tabBarHeight : undefined} // Snap only in fullscreen
+        
+        decelerationRate={0.994}
+        snapToInterval={screenHeight}
         snapToAlignment="start"
-        pagingEnabled={viewState === 'fullscreen'} // Enable paging only in fullscreen mode
-        disableIntervalMomentum={true} // Ensure snapping works properly
+        pagingEnabled={true}
+        disableIntervalMomentum={true}
         onScroll={handleScroll}
         scrollEventThrottle={16}
         onViewableItemsChanged={handleViewableItemsChanged}
         viewabilityConfig={viewabilityConfig}
+        
+        removeClippedSubviews={true}
+        maxToRenderPerBatch={3}
+        windowSize={5}
+        initialNumToRender={2}
+        updateCellsBatchingPeriod={100}
+        getItemLayout={(data, index) => ({
+          length: screenHeight,
+          offset: screenHeight * index,
+          index,
+        })}
         style={{ 
-          backgroundColor: '#000000', // Black background to prevent white showing through
+          backgroundColor: '#000000',
           flex: 1,
-          margin: 0,
-          padding: 0,
-          zIndex: 60, // Above the background layer
         }}
         contentContainerStyle={{ 
-          paddingTop: viewState === 'initial' ? TIKTOK_LAYOUT.storyBar.height + 40 : 0, // 🔒 LOCKED S0 LAYOUT: Perfect spacing for PostCard visibility - DO NOT CHANGE
-          paddingBottom: viewState === 'initial' ? 100 : insets.bottom, // In fullscreen, extend to bottom inset
-          backgroundColor: '#000000', // Black background to prevent white showing through
+          paddingTop: 0,
+          paddingBottom: responsiveSizes.tabBarHeight,
+          backgroundColor: '#000000',
           flexGrow: 1,
-          margin: 0,
         }}
-        refreshControl={
-          viewState === 'initial' ? (
-            <RefreshControl
-              refreshing={refreshing}
-              onRefresh={onRefresh}
-              tintColor={themeStyles.refreshControl.tintColor}
-              colors={themeStyles.refreshControl.colors}
-              progressBackgroundColor={themeStyles.refreshControl.progressBackgroundColor}
-            />
-          ) : undefined
-        }
-        />
-      
-      {/* Comment Section */}
+      />
+        </Reanimated.View>
+      </GestureDetector>
+
+      {/* Global Overlays - Show in all views */}
       {showComments && selectedCommentPost && (
         <CommentSection
           postId={selectedCommentPost}
@@ -1023,14 +931,9 @@ export default function HomePage() {
         />
       )}
 
-        {/* New Comment Bottom Sheet - Uses UI Store */}
-        <CommentBottomSheet />
-
-        {/* New Share Bottom Sheet - Uses UI Store */}
-        <ShareBottomSheet />
-
-        </Reanimated.View>
-      </GestureDetector>
+      {/* Bottom Sheets - Uses UI Store */}
+      <CommentBottomSheet />
+      <ShareBottomSheet />
     </View>
   );
 }
@@ -1057,9 +960,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000', // Black background for the container
     borderTopLeftRadius: 20, // Increased radius for more TikTok-like appearance
     borderTopRightRadius: 20,
-    overflow: 'hidden', // Ensure content respects rounded corners
-    marginTop: 0, // No negative margin
-    zIndex: 100, // Higher than StoryBar to ensure it's visible on mobile
-    position: 'relative', // Enable z-index
+    overflow: 'hidden', // Ensure content respects rounded corners and doesn't overflow
+    zIndex: 1, // Much lower than StoryBar to ensure StoryBar stays as first layer
+    // CRITICAL: PostCard shows 3:4 aspect ratio in initial view
+    height: screenWidth * (4/3), // 3:4 aspect ratio height (width * 4/3)
+    width: '100%', // Full width
+    maxHeight: screenWidth * (4/3), // Ensure it doesn't exceed 3:4 ratio
   },
 });

@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, Text, ScrollView, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
+import { View, Text, FlatList, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
+import Reanimated, { useAnimatedStyle, interpolate, Extrapolation, SharedValue, runOnJS } from 'react-native-reanimated';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Bell } from 'lucide-react-native';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
 import { users, notifications } from '../../constants/mockData';
@@ -10,15 +14,23 @@ import { AvatarSize } from '../../utils/avatarUtils';
 import StoryCreator from './StoryCreator';
 import { activeTheme } from '../../constants/themes';
 import { TIKTOK_LAYOUT, STORY_AVATAR_CONFIG } from '../../constants/tiktokLayout';
+import { useTikTokLayout } from '../../hooks/useTikTokLayout';
 import { useUser } from '../../hooks/useUser';
 
 type StoryBarProps = {
   onPressStory: (usernameOrId: string) => void;
   onUserPress: (userId: string) => void;
   onStoryListChange: (storyList: any[]) => void; // Callback to pass story list to parent
+  scrollY?: SharedValue<number>; // Optional scroll position for collapse animation
 };
 
 const { width } = Dimensions.get('window');
+
+// StoryBar height constant for collapse animation
+const STORY_BAR_HEIGHT = 120; // Base height for animation calculations
+
+// Calculate total height including safe area
+const getStoryBarTotalHeight = (safeAreaTop: number) => STORY_BAR_HEIGHT + safeAreaTop;
 
 // Calculate story dimensions to fit exactly 3.25 stories in viewport with perfect centering
 const VISIBLE_STORIES = 3.25; // Show exactly 3.25 stories including "Your story" to indicate more content
@@ -40,10 +52,15 @@ const HORIZONTAL_PADDING = Math.max(0, (width - TOTAL_CONTENT_WIDTH) / 2);
 
 // Perfect centering calculations complete
 
-const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryListChange }) => {
+const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryListChange, scrollY }) => {
   const [showStoryCreator, setShowStoryCreator] = useState(false);
+  const [currentScrollIndex, setCurrentScrollIndex] = useState(0); // Track current scroll position
   const router = useRouter();
   const { profile } = useUser();
+  const insets = useSafeAreaInsets();
+  
+  // Use industry-standard responsive layout hook
+  const layout = useTikTokLayout();
   
   // Calculate notification count for current user
   const notificationCount = useMemo(() => {
@@ -121,17 +138,10 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
       username: creator.username,
       avatar: creator.avatar,
       name: creator.displayName || creator.username,
-      bio: creator.isVerified ? 'Professional Designer' : 'Fashion Enthusiast',
-      quote: creator.isVerified ? 'Creating tomorrow\'s fashion today ✨' : 'Style is my passion 💫',
-      followerCount: creator.isVerified ? 25000 : 8500,
-      followingCount: 550,
-      postCount: 25,
-      isCurrentUser: false,
       isDesigner: Boolean(creator.isVerified),
-      dcPoints: creator.isVerified ? 12500 : 4500,
-      isAd: false,
-      displayName: creator.displayName,
-      isCurrentUser: creator.username === 'current_user',
+      isVerified: Boolean(creator.isVerified),
+      isCurrentUser: false,
+      isCloseFriend: false,
     };
   }, []);
 
@@ -139,12 +149,117 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
     setShowStoryCreator(false);
   }, []);
 
+  // Instagram-style story item that prioritizes scrolling over tapping
+  const renderStoryItem = useCallback(({ item: creator, index }: { item: any; index: number }) => {
+    const isCurrentUser = creator.username === 'current_user' || creator.isCurrentUser;
+    const hasStories = creator.stories && creator.stories.length > 0;
+    
+    // For current user, use direct path to avoid convertToUser conflicts
+    const user = isCurrentUser ? {
+      ...creator,
+      isDesigner: false,      // Force round avatar
+      isCurrentUser: true,    // Mark as current user
+      name: creator.displayName || 'Your story',
+    } : convertToUser(creator);
+    
+    // Determine story status for ring display - including current user
+    const storyStatus = hasStories 
+      ? 'unseen' // Show active story ring for any user with stories (including current user)
+      : 'none'; // No ring for users without stories
+
+    // Create tap gesture that only triggers if no scrolling occurred
+    const tapGesture = Gesture.Tap()
+      .maxDuration(200) // Shorter duration for quicker response
+      .shouldCancelWhenOutside(true) // Cancel if finger moves outside
+      .onStart(() => {
+        'worklet';
+        console.log('🎯 Story tap detected');
+        // Handle story press
+        if (isCurrentUser && !hasStories) {
+          runOnJS(setShowStoryCreator)(true);
+        } else {
+          runOnJS(handleStoryPress)(creator, index);
+        }
+      });
+
+    return (
+      <GestureDetector gesture={tapGesture}>
+        <Reanimated.View style={styles.storyItemContainer}>
+          <View style={styles.storyItemContent}>
+            <UserAvatar
+              user={user}
+              size={STORY_AVATAR_SIZE}
+              showUsername={true}
+              showStoryRing={true}
+              storyStatus={storyStatus}
+              showAddButton={isCurrentUser && !hasStories}
+              onPress={undefined} // Completely disable UserAvatar touch handling
+              onAddStory={undefined} // Handle via gesture
+            />
+          </View>
+        </Reanimated.View>
+      </GestureDetector>
+    );
+  }, [handleStoryPress, convertToUser, setShowStoryCreator]);
+
+  // FlatList performance optimizations
+  const getItemLayout = useCallback((data: any, index: number) => ({
+    length: STORY_ITEM_WIDTH,
+    offset: STORY_ITEM_WIDTH * index,
+    index,
+  }), []);
+
+  const keyExtractor = useCallback((item: any, index: number) => 
+    item.id || `story-${index}`, []);
+
+  // Collapsible animation style with safe area
+  const animatedContainerStyle = useAnimatedStyle(() => {
+    const totalHeight = STORY_BAR_HEIGHT + insets.top;
+    
+    if (!scrollY) {
+      return { 
+        height: totalHeight, 
+        opacity: 1,
+        overflow: 'visible', // Allow content to extend when not animating
+      };
+    }
+
+    // Collapse animation: height goes from total height to 0 over scroll range
+    const height = interpolate(
+      scrollY.value,
+      [0, totalHeight],
+      [totalHeight, 0],
+      Extrapolation.CLAMP
+    );
+
+    // Opacity fades out as height decreases
+    const opacity = interpolate(
+      scrollY.value,
+      [0, totalHeight * 0.5, totalHeight],
+      [1, 0.5, 0],
+      Extrapolation.CLAMP
+    );
+
+    return {
+      height,
+      opacity,
+      overflow: height < totalHeight * 0.9 ? 'hidden' : 'visible', // Only clip when actively collapsing
+    };
+  }, [scrollY, insets.top]);
+
   return (
     <>
-      <View style={styles.container}>
+      <Reanimated.View 
+        collapsable={false}
+        style={[styles.container, animatedContainerStyle]}
+      >
         {/* Header with "Yours" headline, notification bell, and profile icon */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
+          {/* Left spacer for centering */}
+          <View style={styles.leftSpacer} />
+          
           <Text style={styles.headline}>Yours</Text>
+          
           <View style={styles.rightSection}>
             {/* Notification Bell */}
             <TouchableOpacity 
@@ -177,16 +292,8 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
                   username: 'current_user',
                   name: 'Current User',
                   avatar: currentUser?.avatar || 'https://images.immediate.co.uk/production/volatile/sites/3/2021/10/Squid-Game-smile-61e4ab0.jpg',
-                  bio: '',
-                  quote: '',
-                  followerCount: 0,
-                  followingCount: 0,
-                  postCount: 0,
                   isCurrentUser: true,
                   isDesigner: false,
-                  dcPoints: 0,
-                  impressions: 0,
-                  isAd: false,
                 }}
                 size={28}
                 showUsername={false}
@@ -196,67 +303,71 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
           </View>
         </View>
         
-        <ScrollView
+        <FlatList
+          data={allStoryUsers}
+          renderItem={renderStoryItem}
+          keyExtractor={keyExtractor}
+          getItemLayout={getItemLayout}
           horizontal={true}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           style={styles.scrollViewStyle}
-          scrollEnabled={true}
-          bounces={true}
-          decelerationRate="normal"
-          nestedScrollEnabled={true}
-          keyboardShouldPersistTaps="handled"
-          onScrollBeginDrag={() => console.log('📜 ScrollView: Scroll started')}
-        >
-          {allStoryUsers && allStoryUsers.length > 0 ? allStoryUsers.map((creator, index) => {
-            const isCurrentUser = creator.username === 'current_user' || creator.isCurrentUser;
-            const hasStories = creator.stories && creator.stories.length > 0;
+          snapToInterval={STORY_ITEM_WIDTH} // Snap to each story item
+          snapToAlignment="start" // Start alignment for consistent snapping
+          decelerationRate="normal" // Normal deceleration for natural feel
+          bounces={false} // Disable bounces to prevent lag
+          scrollEventThrottle={1} // Maximum responsiveness for immediate scroll detection
+          removeClippedSubviews={false} // Keep false to prevent touch issues
+          initialNumToRender={8} // Pre-render more items
+          maxToRenderPerBatch={4} // Larger batches
+          windowSize={10} // Larger window
+          updateCellsBatchingPeriod={16} // Faster updates for immediate response
+          disableIntervalMomentum={true} // Enable precise snapping
+          nestedScrollEnabled={false} // Prevent conflicts
+          directionalLockEnabled={true} // Lock to horizontal only
+          alwaysBounceHorizontal={false} // No horizontal bounce
+          pagingEnabled={false} // Custom snap behavior
+          scrollsToTop={false} // Prevent accidental scroll to top
+          keyboardShouldPersistTaps="handled" // Allow taps while maintaining scroll priority
+          onScrollBeginDrag={() => {
+            console.log('📜 StoryBar: Immediate scroll started');
+          }}
+          onMomentumScrollEnd={(event) => {
+            // Enhanced scroll end handling with proper snapping
+            const offsetX = event.nativeEvent.contentOffset.x;
+            const snapIndex = Math.round(offsetX / STORY_ITEM_WIDTH);
+            setCurrentScrollIndex(snapIndex);
+            console.log('📜 StoryBar: Snapped to index:', snapIndex);
             
-            // For current user, use direct path to avoid convertToUser conflicts
-            const user = isCurrentUser ? {
-              ...creator,
-              isDesigner: false,      // Force round avatar
-              isCurrentUser: true,    // Mark as current user
-              name: creator.displayName || 'Your story',
-            } : convertToUser(creator);
+            // Non-blocking haptic feedback
+            requestAnimationFrame(() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+            });
+          }}
+          onScrollEndDrag={(event) => {
+            // Immediate response to drag end
+            const velocity = event.nativeEvent.velocity?.x || 0;
+            console.log('📜 StoryBar: Drag ended - velocity:', velocity);
             
-            // Determine story status for ring display - including current user
-            const storyStatus = hasStories 
-              ? 'unseen' // Show active story ring for any user with stories (including current user)
-              : 'none'; // No ring for users without stories
-
-            return (
-              <View
-                key={creator.id || `story-${index}`}
-                style={styles.storyItem}
-              >
-                <UserAvatar
-                  user={user}
-                  size={STORY_AVATAR_SIZE} // Use calculated size for consistency
-                  showUsername={true}
-                  showStoryRing={true}
-                  storyStatus={storyStatus}
-                  showAddButton={isCurrentUser && !hasStories}
-                  onPress={() => {
-                    console.log('🟢 UserAvatar onPress triggered!', { creator, index });
-                    handleStoryPress(creator, index);
-                  }}
-                  onAddStory={isCurrentUser ? () => setShowStoryCreator(true) : undefined}
-                />
-              </View>
-            );
-          }) : (
+            // Haptic feedback for any scroll gesture
+            if (Math.abs(velocity) > 50) {
+              requestAnimationFrame(() => {
+                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              });
+            }
+          }}
+          ListEmptyComponent={() => (
             <View style={styles.noCreatorsContainer}>
               <Text style={styles.noCreatorsText}>No stories available</Text>
             </View>
           )}
-        </ScrollView>
-      </View>
+        />
+      </Reanimated.View>
 
       {/* Story Creator Modal */}
       {showStoryCreator && (
         <StoryCreator
-          isVisible={showStoryCreator}
+          visible={showStoryCreator}
           onClose={handleCloseStoryCreator}
         />
       )}
@@ -267,9 +378,11 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#000000', // Black background for TikTok style
-    paddingVertical: 4,
-    paddingTop: 8,
+    paddingTop: 8, // Base padding
+    paddingBottom: 12, // Prevent bottom crop of avatars and usernames
     justifyContent: 'flex-start', // Align content to top
+    minHeight: STORY_BAR_HEIGHT, // Minimum height for animation
+    overflow: 'visible', // Allow rings/shadows to extend properly on Android
   },
   header: {
     flexDirection: 'row',
@@ -278,12 +391,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     marginBottom: 8,
   },
+  leftSpacer: {
+    width: 76, // Match the width of rightSection (32 + 12 + 32 = 76px)
+  },
   headline: {
     fontSize: 24, // Increased TikTok font size
     fontWeight: '700', // Bold weight to match TikTok
     fontFamily: 'Gotham Rounded Medium', // TikTok font
     color: '#FFFFFF', // White text on black background
-    textAlign: 'center', // Center aligned like TikTok (restored)
+    textAlign: 'center', // Center aligned like TikTok
     flex: 1,
   },
   rightSection: {
@@ -337,6 +453,7 @@ const styles = StyleSheet.create({
   scrollViewStyle: {
     backgroundColor: '#000000',
     flexGrow: 0, // Prevent ScrollView from taking full height
+    overflow: 'visible', // Allow content to extend beyond bounds
   },
   scrollContent: {
     paddingLeft: HORIZONTAL_PADDING, // Left padding for perfect centering
@@ -351,6 +468,32 @@ const styles = StyleSheet.create({
     width: STORY_ITEM_WIDTH, // Use calculated width for proper spacing
     marginRight: STORY_GAP, // Use calculated gap for proper spacing
     backgroundColor: '#000000', // Ensure black background
+    paddingVertical: 8, // Add vertical padding for larger touch area
+    minHeight: 100, // Ensure minimum height covers avatar + username area
+    justifyContent: 'flex-start', // Align content to top
+    // Debug: Uncomment to visualize touch areas
+    // borderWidth: 1,
+    // borderColor: 'rgba(255, 0, 0, 0.3)',
+  },
+  storyItemContainer: {
+    // Container that allows FlatList scrolling to take complete priority
+    alignItems: 'center',
+    width: STORY_ITEM_WIDTH, // Full calculated width for proper spacing
+    marginRight: STORY_GAP, // Use calculated gap for proper spacing
+    backgroundColor: 'transparent', // Transparent to not interfere with scrolling
+    paddingVertical: 4, // Minimal padding for touch area
+    minHeight: 110, // Cover entire story area including username
+    justifyContent: 'center', // Center content vertically
+    // Debug: Uncomment to visualize full touch areas
+    // borderWidth: 2,
+    // borderColor: 'rgba(0, 255, 0, 0.5)',
+  },
+  storyItemContent: {
+    alignItems: 'center',
+    width: '100%',
+    backgroundColor: '#000000', // Black background for content
+    borderRadius: 8, // Slight rounding for better visual
+    paddingVertical: 2, // Minimal padding around content
   },
   partialStory: {
     width: STORY_ITEM_WIDTH * 0.25, // Use calculated story item width

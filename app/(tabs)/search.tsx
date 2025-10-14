@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { View, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
+import { runOnJS } from 'react-native-reanimated';
 import SearchFeed from '../../components/search/SearchFeed';
 import CategoryCarousel from '../../components/search/CategoryCarousel';
 import FilterModal from '../../components/search/FilterModal';
@@ -105,6 +106,7 @@ export default function SearchScreen() {
     .failOffsetY([-20, 20]) // Fail if vertical movement is too much
     .activeOffsetX([-30, 30]) // Only activate on significant horizontal movement
     .onEnd((event) => {
+      'worklet';
       const { velocityX, translationX } = event;
       
       console.log('🔄 Swipe gesture detected:', { velocityX, translationX });
@@ -112,12 +114,12 @@ export default function SearchScreen() {
       // Swipe left (next category) - need significant movement or velocity
       if (translationX < -80 || velocityX < -800) {
         console.log('⬅️ Swiping to next category');
-        navigateToNextCategory();
+        runOnJS(navigateToNextCategory)();
       }
       // Swipe right (previous category)
       else if (translationX > 80 || velocityX > 800) {
         console.log('➡️ Swiping to previous category');
-        navigateToPreviousCategory();
+        runOnJS(navigateToPreviousCategory)();
       }
     });
 
@@ -131,8 +133,8 @@ export default function SearchScreen() {
         selectedCategoryId={selectedCategory?.id}
       />
 
-      {/* Pinterest-Style Feed with Swipe Gesture - Temporarily disabled for testing */}
-      {/* <GestureDetector gesture={swipeGesture}> */}
+      {/* Pinterest-Style Feed with Swipe Gesture - Re-enabled for Android compatibility */}
+      <GestureDetector gesture={swipeGesture}>
         <SearchFeed
           searchQuery={searchQuery}
           filters={filters}
@@ -145,7 +147,7 @@ export default function SearchScreen() {
           recentSearches={recentSearches}
           trendingSearches={trendingSearches}
         />
-      {/* </GestureDetector> */}
+      </GestureDetector>
 
       {/* Filter Modal */}
       <FilterModal

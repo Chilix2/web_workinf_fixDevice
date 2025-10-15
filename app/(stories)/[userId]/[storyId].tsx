@@ -50,7 +50,9 @@ export default function SpecificStoryScreen() {
     // Navigate to correct profile type (user vs designer)
     const user = mockStoryUsers.find(u => u.id === userId);
     if (user) {
-      if (user.isVerified) { // Designers are verified
+      // Check if user is a designer based on isDesigner property or isVerified flag
+      const isDesigner = user.isDesigner || user.isVerified;
+      if (isDesigner) {
         router.push(`/(creator)/designer/${userId}`);
       } else {
         router.push(`/(creator)/user/${userId}`);

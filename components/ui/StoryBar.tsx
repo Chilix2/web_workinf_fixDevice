@@ -32,7 +32,7 @@ const STORY_BAR_HEIGHT = 120; // Base height for animation calculations
 const getStoryBarTotalHeight = (safeAreaTop: number) => STORY_BAR_HEIGHT + safeAreaTop;
 
 // Calculate story dimensions to fit exactly 3.25 stories in viewport with perfect centering
-const VISIBLE_STORIES = 3.25; // Show exactly 3.25 stories including "Your story" to indicate more content
+const VISIBLE_STORIES = 3.25; // Show exactly 3.25 stories - the .25 indicates more content available
 const STORY_GAP = 20; // Gap between stories
 const MAX_AVATAR_SIZE = 100; // Maximum avatar size for reasonable display
 
@@ -330,7 +330,7 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           style={styles.scrollViewStyle}
-          decelerationRate="normal"
+          decelerationRate="fast"
           bounces={true}
           scrollEventThrottle={16}
           removeClippedSubviews={false}
@@ -342,6 +342,8 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
           alwaysBounceHorizontal={true}
           pagingEnabled={false}
           scrollsToTop={false}
+          snapToInterval={STORY_ITEM_WIDTH}
+          snapToAlignment="center"
           ListEmptyComponent={() => (
             <View style={styles.noCreatorsContainer}>
               <Text style={styles.noCreatorsText}>No stories available</Text>

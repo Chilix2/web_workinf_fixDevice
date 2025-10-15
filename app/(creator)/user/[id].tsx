@@ -205,6 +205,7 @@ export default function UserProfile() {
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
+        contentContainerStyle={{ paddingTop: insets.top + 60 }}
       >
         {/* Stats Row */}
         <View style={styles.statsRow}>

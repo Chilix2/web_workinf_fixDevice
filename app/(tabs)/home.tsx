@@ -837,7 +837,8 @@ export default function HomePage() {
         <StoryBar
           onPressStory={(usernameOrId: string) => {
             try {
-              router.push(`/story/${usernameOrId}`);
+              // Navigate to story viewer with proper route structure
+              router.push(`/(stories)/${usernameOrId}/1`);
             } catch (error) {
               console.error('🚫 HomePage: Navigation error:', error);
             }

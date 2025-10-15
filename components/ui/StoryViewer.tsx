@@ -20,7 +20,7 @@ import Reanimated, {
   Extrapolate,
 } from 'react-native-reanimated';
 import { X, Heart, Smile, ThumbsUp, Star, Siren as Fire, ArrowLeft, ArrowRight, Send, MessageCircle } from 'lucide-react-native';
-import { SaveIcon } from './ActionIcons';
+import { SaveIcon, UpvoteIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
 // TODO: Replace expo-av with expo-video when migrating to SDK 54+
@@ -63,8 +63,8 @@ interface StoryViewerProps {
   onUserPress?: (userId: string) => void;
 }
 
-// Mock emoji reactions
-const EMOJI_REACTIONS = ['❤️', '😍', '🔥', '👏', '😂', '😮'];
+// Mock emoji reactions - enhanced for Instagram-style experience
+const EMOJI_REACTIONS = ['❤️', '😍', '🔥', '👏', '😂', '😮', '💯', '🙌'];
 
 // Mock comments for the story
 const MOCK_COMMENTS = [
@@ -105,6 +105,8 @@ export default function StoryViewer({
   const [hasSeenTouring, setHasSeenTouring] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);
   const [isLiked, setIsLiked] = useState(false); // Add like state per design spec
+  const [storyLikes, setStoryLikes] = useState(0); // Track story likes count
+  const [showCommentTab, setShowCommentTab] = useState(false); // Comment tab visibility
 
   // Animation values
   const translateX = useSharedValue(0);
@@ -144,20 +146,26 @@ export default function StoryViewer({
   };
 
   // Initialize progress animations
+  const progressAnimations = useRef<Reanimated.SharedValue<number>[]>([]);
+  
   useEffect(() => {
     if (currentUser) {
-      progressAnimations.current = currentUser.segments.map(() => useSharedValue(0));
+      // Initialize progress animations for each segment
+      const newAnimations = currentUser.segments.map(() => useSharedValue(0));
+      progressAnimations.current = newAnimations;
     }
   }, [currentUser]);
 
   // Create animated styles for progress bars
   const progressStyles = useMemo(() => {
-    return progressAnimations.current.map((progressValue, index) => 
+    if (!progressAnimations.current.length) return [];
+    
+    return progressAnimations.current.map((progressValue) => 
       useAnimatedStyle(() => ({
-        width: `${progressValue?.value * 100 || 0}%`,
+        width: `${(progressValue?.value || 0) * 100}%`,
       }))
     );
-  }, [currentUser]);
+  }, [progressAnimations.current.length]);
 
   // Auto-play logic
   useEffect(() => {
@@ -260,15 +268,16 @@ export default function StoryViewer({
     }
   };
 
-  // Gesture handling
+  // Enhanced gesture handling with better Instagram-like behavior
   const tapGesture = Gesture.Tap()
+    .numberOfTaps(1)
     .onStart((event) => {
       'worklet';
       const tapX = event.x;
       const tapY = event.y;
       
-      // Don't handle taps in comment section
-      if (showComments && tapY > height * 0.6) {
+      // Don't handle taps in comment section or comment tab area
+      if ((showComments && tapY > height * 0.6) || (showCommentTab && tapY > height * 0.7)) {
         return;
       }
       
@@ -279,13 +288,22 @@ export default function StoryViewer({
         // Right tap - next
         runOnJS(goToNext)();
       } else {
-        // Center tap - toggle pause
+        // Center tap - toggle pause/play
         if (isPaused) {
           runOnJS(resumeProgress)();
         } else {
           runOnJS(pauseProgress)();
         }
       }
+    });
+
+  // Double tap for quick like (Instagram style)
+  const doubleTapGesture = Gesture.Tap()
+    .numberOfTaps(2)
+    .onStart((event) => {
+      'worklet';
+      // Double tap anywhere to like
+      runOnJS(handleLike)();
     });
 
   const longPressGesture = Gesture.LongPress()
@@ -363,6 +381,7 @@ export default function StoryViewer({
     });
 
   const combinedGesture = Gesture.Exclusive(
+    doubleTapGesture,
     longPressGesture,
     panGesture,
     swipeUpGesture,
@@ -415,6 +434,7 @@ export default function StoryViewer({
   const handleLike = () => {
     // Toggle like state with optimistic update per design spec
     setIsLiked(prev => !prev);
+    setStoryLikes(prev => isLiked ? prev - 1 : prev + 1);
     
     // Add heart reaction animation
     const heartReaction: EmojiReaction = {
@@ -445,6 +465,7 @@ export default function StoryViewer({
   };
 
   const toggleComments = () => {
+    setShowCommentTab(!showCommentTab);
     setShowComments(!showComments);
     if (!showComments) {
       commentSectionTranslateY.value = withSpring(height * 0.4);
@@ -609,6 +630,27 @@ export default function StoryViewer({
 
 
 
+      {/* Comment Tab Bar - Floating UI Element */}
+      {showCommentTab && (
+        <View style={[styles.commentTabBar, { bottom: insets.bottom + 120 }]}>
+          <TouchableOpacity 
+            style={styles.commentTabButton}
+            onPress={toggleComments}
+          >
+            <MessageCircle size={18} color="white" />
+            <Text style={styles.commentTabText}>
+              {MOCK_COMMENTS.length} {MOCK_COMMENTS.length === 1 ? 'Comment' : 'Comments'}
+            </Text>
+          </TouchableOpacity>
+          
+          {/* Like count display */}
+          <View style={styles.likeCountTab}>
+            <UpvoteIcon active={isLiked} size={16} />
+            <Text style={styles.likeCountText}>{storyLikes}</Text>
+          </View>
+        </View>
+      )}
+
       {/* Bottom Input Section - Instagram Style */}
       <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
         <View style={styles.inputContainer}>
@@ -618,6 +660,14 @@ export default function StoryViewer({
             onPress={() => setShowReactions(!showReactions)}
           >
             <Smile size={20} color="white" />
+          </TouchableOpacity>
+          
+          {/* Comment Button - toggles comment tab */}
+          <TouchableOpacity 
+            style={styles.bottomCommentButton} 
+            onPress={() => setShowCommentTab(!showCommentTab)}
+          >
+            <MessageCircle size={20} color="white" />
           </TouchableOpacity>
           
           {/* Comment Input */}
@@ -632,7 +682,7 @@ export default function StoryViewer({
           
           {/* Like Button */}
           <TouchableOpacity style={styles.likeButton} onPress={handleLike}>
-            <Heart size={20} color={isLiked ? activeTheme.colors.primary : "white"} fill={isLiked ? activeTheme.colors.primary : "transparent"} />
+            <UpvoteIcon active={isLiked} size={20} />
           </TouchableOpacity>
           
           {/* Share Button */}
@@ -1070,6 +1120,9 @@ const styles = StyleSheet.create({
   bottomEmojiButton: {
     padding: 8,
   },
+  bottomCommentButton: {
+    padding: 8,
+  },
   likeButton: {
     padding: 8,
   },
@@ -1082,5 +1135,43 @@ const styles = StyleSheet.create({
     fontSize: 16,
     marginHorizontal: 10,
     maxHeight: 80,
+  },
+  commentTabBar: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    borderRadius: 25,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 15,
+  },
+  commentTabButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  commentTabText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  likeCountTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 16,
+  },
+  likeCountText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
   },
 });

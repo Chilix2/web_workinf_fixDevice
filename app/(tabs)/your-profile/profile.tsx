@@ -17,9 +17,9 @@ export default function ProfilePage() {
       <FixedNavigation currentScreen="profile" />
       
       <ScrollView 
-        style={[styles.scrollContainer, { paddingTop: insets.top + 70 }]} 
+        style={[styles.scrollContainer]} 
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: 40 }}
+        contentContainerStyle={{ paddingTop: insets.top + 70, paddingBottom: 40 }}
       >
       
       <View style={styles.header}>

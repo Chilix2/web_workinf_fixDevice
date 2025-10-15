@@ -276,6 +276,7 @@ export default function DesignerProfile() {
         showsVerticalScrollIndicator={false}
         onScroll={handleScroll}
         scrollEventThrottle={16}
+        contentContainerStyle={{ paddingTop: insets.top + 60 }}
       >
         {/* Main Header Container with 1x1 Highlight Video Component */}
         <View style={styles.mainHeaderContainer}>

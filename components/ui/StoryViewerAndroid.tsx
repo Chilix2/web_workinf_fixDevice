@@ -23,7 +23,7 @@ import { markStoryAsViewed } from '../../utils/storyStateManager';
 import { EmojiReaction } from '../../types/story';
 import EmojiAnimations from './EmojiAnimations';
 import ShareActionSheet from './ShareActionSheet';
-import StoryCommentSection from './StoryCommentSection';
+import StoryCommentBottomSheet from './StoryCommentBottomSheet';
 import { getProfileImageStyle } from '../../utils/profileImageUtils';
 
 const { width, height } = Dimensions.get('window');
@@ -584,9 +584,9 @@ export default function StoryViewerAndroid({
         </View>
       )}
 
-      {/* Enhanced Story Comment Section */}
-      <StoryCommentSection
-        visible={showComments}
+      {/* Story Comment Bottom Sheet */}
+      <StoryCommentBottomSheet
+        isVisible={showComments}
         onClose={toggleComments}
         storyId={currentSegment?.id || ''}
         storyCreator={{

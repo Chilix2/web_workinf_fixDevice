@@ -274,6 +274,11 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
   const [showReaction, setShowReaction] = useState(false);
   const [currentReaction, setCurrentReaction] = useState("");
   const [showGifPicker, setShowGifPicker] = useState(false);
+  const [inputHeight, setInputHeight] = useState(40);
+  
+  // Text input expansion configuration
+  const minHeight = 40;
+  const maxHeight = 120; // ~4-5 lines
 
   // Update comments when initialComments prop changes
   useEffect(() => {
@@ -391,6 +396,12 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
     "https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif"
   ];
 
+  // Handle text input content size change for expansion
+  const handleContentSizeChange = (event: any) => {
+    const newHeight = Math.min(maxHeight, Math.max(minHeight, event.nativeEvent.contentSize.height + 20));
+    setInputHeight(newHeight);
+  };
+
   const handleAddComment = () => {
     if (!newComment.trim()) return;
 
@@ -413,6 +424,7 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
     }
 
     setNewComment("");
+    setInputHeight(minHeight); // Reset input height
   };
 
   const addReplyToComment = (commentsList: Comment[], commentId: string, reply: Comment): Comment[] => {
@@ -648,7 +660,7 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
           </ScrollView>
 
           {/* Text Input with File Upload and GIF buttons */}
-          <View style={styles.inputContainer}>
+          <Animated.View style={[styles.inputContainer, { minHeight: inputHeight + 16 }]}>
             <View style={styles.inputButtonsLeft}>
               <TouchableOpacity onPress={handleFileUpload} style={styles.inputIconButton}>
                 <Paperclip size={18} color="#FFFFFF80" />
@@ -662,8 +674,11 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
               onChangeText={setNewComment}
               placeholder={replyingTo ? `Reply to ${replyingTo.user.name}...` : "Add a comment..."}
               placeholderTextColor="#FFFFFF80"
-              style={styles.textInput}
-              multiline={false}
+              style={[styles.textInput, { height: inputHeight }]}
+              multiline={true}
+              onContentSizeChange={handleContentSizeChange}
+              scrollEnabled={inputHeight >= maxHeight}
+              textAlignVertical="top"
             />
             <TouchableOpacity
               onPress={handleAddComment}
@@ -672,7 +687,7 @@ export const UnifiedCommentSection: React.FC<UnifiedCommentSectionProps> = ({
             >
               <Send size={14} color="#FFFFFF" />
             </TouchableOpacity>
-          </View>
+          </Animated.View>
         </View>
     </View>
   );
@@ -998,9 +1013,10 @@ const styles = StyleSheet.create({
   },
   inputContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-end',
     position: 'relative',
     marginTop: 4,
+    paddingVertical: 8,
   },
   inputButtonsLeft: {
     flexDirection: 'row',
@@ -1018,14 +1034,16 @@ const styles = StyleSheet.create({
   },
   textInput: {
     flex: 1,
-    height: 40,
+    minHeight: 40,
     backgroundColor: 'rgba(255, 255, 255, 0.12)',
     borderRadius: 20,
     paddingHorizontal: 16,
     paddingRight: 44,
+    paddingVertical: 10,
     fontSize: 14,
     color: '#FFFFFF',
     lineHeight: 20,
+    textAlignVertical: 'top',
   },
   sendButton: {
     position: 'absolute',

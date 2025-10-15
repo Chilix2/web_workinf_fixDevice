@@ -761,14 +761,24 @@ export default function StoryViewerOld({
       {/* Share Modal */}
       {showShareModal && currentUser && (
         <ShareActionSheet
-          visible={showShareModal}
+          isVisible={showShareModal}
           onClose={() => setShowShareModal(false)}
-          payload={{
-            image: currentSegment?.mediaUri,
+          post={{
+            id: currentSegment?.id || '',
+            imageUrl: currentSegment?.mediaUri || '',
             caption: currentSegment?.textOverlay,
-            url: `https://fashionapp.com/story/${currentUser.id}/${currentSegment?.id || ''}`,
+            userId: currentUser.id,
+            username: currentUser.username,
+            userAvatar: currentUser.avatar,
+            createdAt: new Date().toISOString(),
+            likes: 0,
+            comments: 0,
+            shares: 0,
+            isLiked: false,
+            isBookmarked: false,
+            location: '',
+            tags: []
           }}
-          type="story"
         />
       )}
     </View>

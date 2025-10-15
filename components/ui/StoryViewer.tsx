@@ -146,8 +146,6 @@ export default function StoryViewer({
   };
 
   // Initialize progress animations
-  const progressAnimations = useRef<Reanimated.SharedValue<number>[]>([]);
-  
   useEffect(() => {
     if (currentUser) {
       // Initialize progress animations for each segment

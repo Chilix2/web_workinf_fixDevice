@@ -73,7 +73,7 @@ const MOCK_COMMENTS = [
   { id: '3', username: 'trend_setter', text: 'Absolutely stunning! ✨', avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=face' },
 ];
 
-export default function StoryViewer({
+export default function StoryViewerOld({
   users,
   initialUserIndex = 0,
   initialSegmentIndex = 0,

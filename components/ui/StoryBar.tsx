@@ -247,39 +247,17 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
     item.id || `story-${index}`, []);
 
   // Collapsible animation style with safe area
+  // NOTE: Animation disabled - StoryBar always shows at full height in initial view
   const animatedContainerStyle = useAnimatedStyle(() => {
     const totalHeight = STORY_BAR_HEIGHT + insets.top;
     
-    if (!scrollY) {
-      return { 
-        height: totalHeight, 
-        opacity: 1,
-        overflow: 'visible', // Allow content to extend when not animating
-      };
-    }
-
-    // Collapse animation: height goes from total height to 0 over scroll range
-    const height = interpolate(
-      scrollY.value,
-      [0, totalHeight],
-      [totalHeight, 0],
-      Extrapolation.CLAMP
-    );
-
-    // Opacity fades out as height decreases
-    const opacity = interpolate(
-      scrollY.value,
-      [0, totalHeight * 0.5, totalHeight],
-      [1, 0.5, 0],
-      Extrapolation.CLAMP
-    );
-
-    return {
-      height,
-      opacity,
-      overflow: height < totalHeight * 0.9 ? 'hidden' : 'visible', // Only clip when actively collapsing
+    // Always return full height and visibility - no collapse animation
+    return { 
+      height: 'auto', // Use auto height to accommodate all content
+      opacity: 1,
+      overflow: 'visible', // Always allow content to extend
     };
-  }, [scrollY, insets.top]);
+  }, [insets.top]);
 
   return (
     <>
@@ -385,7 +363,7 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: '#000000', // Black background for TikTok style
+    backgroundColor: 'rgba(255, 0, 0, 0.3)', // RED - Main container
     paddingTop: 8, // Base padding
     paddingBottom: 12, // Prevent bottom crop of avatars and usernames
     justifyContent: 'flex-start', // Align content to top
@@ -398,6 +376,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingHorizontal: 16,
     marginBottom: 8,
+    backgroundColor: 'rgba(128, 0, 128, 0.3)', // PURPLE - Header area
   },
   leftSpacer: {
     width: 100, // Match the width of rightSection (44 + 12 + 44 = 100px)
@@ -459,7 +438,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   scrollViewStyle: {
-    backgroundColor: '#000000',
+    backgroundColor: 'rgba(0, 255, 0, 0.3)', // GREEN - FlatList style
     flexGrow: 0, // Prevent ScrollView from taking full height
     overflow: 'visible', // Allow content to extend beyond bounds
   },
@@ -468,27 +447,15 @@ const styles = StyleSheet.create({
     paddingRight: HORIZONTAL_PADDING, // Right padding for scroll end
     alignItems: 'flex-start', // Align to top to show usernames
     paddingBottom: 5, // Minimal bottom padding to bring PostCard closer
-    backgroundColor: '#000000', // Ensure black background
+    backgroundColor: 'rgba(0, 0, 255, 0.3)', // BLUE - FlatList contentContainerStyle
     flexDirection: 'row', // Ensure horizontal layout
-  },
-  storyItem: {
-    alignItems: 'center',
-    width: STORY_ITEM_WIDTH, // Use calculated width for proper spacing
-    marginRight: STORY_GAP, // Use calculated gap for proper spacing
-    backgroundColor: '#000000', // Ensure black background
-    paddingVertical: 8, // Add vertical padding for larger touch area
-    minHeight: 100, // Ensure minimum height covers avatar + username area
-    justifyContent: 'flex-start', // Align content to top
-    // Debug: Uncomment to visualize touch areas
-    // borderWidth: 1,
-    // borderColor: 'rgba(255, 0, 0, 0.3)',
   },
   storyItemContainer: {
     // Container that allows FlatList scrolling to take complete priority
     alignItems: 'center',
     width: STORY_ITEM_WIDTH, // Full calculated width for proper spacing
     marginRight: STORY_GAP, // Use calculated gap for proper spacing
-    backgroundColor: 'transparent', // Transparent to not interfere with scrolling
+    backgroundColor: 'rgba(255, 255, 0, 0.3)', // YELLOW - Story item container
     paddingVertical: 8, // Increased padding for better touch area
     minHeight: 120, // Increased height for better touch coverage
     justifyContent: 'center', // Center content vertically
@@ -499,14 +466,14 @@ const styles = StyleSheet.create({
   storyItemContent: {
     alignItems: 'center',
     width: '100%',
-    backgroundColor: '#000000', // Black background for content
-    borderRadius: 8, // Slight rounding for better visual
+    backgroundColor: 'rgba(255, 0, 255, 0.3)', // MAGENTA - Story item content wrapper
     paddingVertical: 2, // Minimal padding around content
   },
   avatarTouchArea: {
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 4, // Touch area padding around avatar
+    backgroundColor: 'rgba(0, 255, 255, 0.3)', // CYAN - Avatar touch area
   },
   usernameTouchArea: {
     alignItems: 'center',
@@ -515,6 +482,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8, // Horizontal padding for easier tapping
     marginTop: 5, // Space between avatar and username
     minHeight: 20, // Minimum height for touch area
+    backgroundColor: 'rgba(255, 165, 0, 0.3)', // ORANGE - Username touch area
   },
   storyUsername: {
     fontSize: 12,

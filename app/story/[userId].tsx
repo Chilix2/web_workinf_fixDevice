@@ -15,13 +15,15 @@ export default function UserStoryScreen() {
   
   useEffect(() => {
     console.log('🔥🔥🔥 UserStoryScreen MOUNTED - Component is rendering!');
+    console.log('📺 StoryViewer: Current userId:', userId);
     return () => {
       console.log('🔥🔥🔥 UserStoryScreen UNMOUNTED');
     };
-  }, []);
+  }, [userId]);
   
   // Get all story creators
   const mockStoryUsers = getAllStoryCreators();
+  console.log('📺 StoryViewer: Total story users loaded:', mockStoryUsers.length);
   
   // Find user by ID (with or without prefix)
   const userIndex = mockStoryUsers.findIndex(user => 
@@ -32,18 +34,24 @@ export default function UserStoryScreen() {
   );
   
   console.log('📺 StoryViewer: Found user at index:', userIndex);
+  console.log('📺 StoryViewer: Searching for userId:', userId);
   console.log('📺 Available users:', mockStoryUsers.map(u => ({ id: u.id, username: u.username })));
   
   if (userIndex === -1) {
+    console.error('📺 StoryViewer: User not found for userId:', userId);
     return (
       <View style={styles.container}>
         <Text style={styles.errorText}>Story not found for: {userId}</Text>
+        <Text style={styles.errorText}>Available users: {mockStoryUsers.map(u => u.id).join(', ')}</Text>
         <TouchableOpacity style={styles.button} onPress={() => router.back()}>
           <Text style={styles.buttonText}>Go Back</Text>
         </TouchableOpacity>
       </View>
     );
   }
+  
+  const selectedUser = mockStoryUsers[userIndex];
+  console.log('📺 StoryViewer: Selected user:', selectedUser.username, 'with', selectedUser.stories.length, 'stories');
   
   // Transform users for StoryViewer
   const transformedUsers = mockStoryUsers.map(creator => ({
@@ -59,14 +67,21 @@ export default function UserStoryScreen() {
     }))
   }));
   
+  console.log('📺 StoryViewer: Transformed users count:', transformedUsers.length);
+  console.log('📺 StoryViewer: Selected user segments:', transformedUsers[userIndex]?.segments.length);
+  
   return (
     <View style={styles.container}>
       <StoryViewer
         users={transformedUsers}
         initialUserIndex={userIndex}
         initialSegmentIndex={0}
-        onClose={() => router.back()}
+        onClose={() => {
+          console.log('📺 StoryViewer: Closing story viewer');
+          router.back();
+        }}
         onUserPress={(userId) => {
+          console.log('📺 StoryViewer: User pressed:', userId);
           const user = mockStoryUsers.find(u => u.id === userId);
           if (user?.isVerified) {
             router.push(`/(creator)/designer/${userId}`);

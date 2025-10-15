@@ -80,6 +80,14 @@ export default function StoryViewer({
   onClose,
   onUserPress,
 }: StoryViewerProps) {
+  console.log('🎬 StoryViewer: Component initialized with:', {
+    userCount: users.length,
+    initialUserIndex,
+    initialSegmentIndex,
+    firstUser: users[0]?.username,
+    firstUserSegments: users[0]?.segments.length,
+  });
+
   const insets = useSafeAreaInsets();
   const videoRef = useRef<Video>(null);
   const progressAnimations = useRef<Reanimated.SharedValue<number>[]>([]);
@@ -106,6 +114,14 @@ export default function StoryViewer({
   const currentUser = users[currentUserIndex];
   const currentSegment = currentUser?.segments[currentSegmentIndex];
   const totalSegments = currentUser?.segments.length || 0;
+
+  console.log('🎬 StoryViewer: Current state:', {
+    currentUserIndex,
+    currentSegmentIndex,
+    currentUser: currentUser?.username,
+    currentSegment: currentSegment?.id,
+    totalSegments,
+  });
 
   // Check if user has seen touring tips
   useEffect(() => {
@@ -466,7 +482,27 @@ export default function StoryViewer({
   };
 
   if (!currentUser || !currentSegment) {
-    return null;
+    console.error('🎬 StoryViewer: Missing data!', {
+      currentUser: !!currentUser,
+      currentSegment: !!currentSegment,
+      userCount: users.length,
+      currentUserIndex,
+      currentSegmentIndex,
+    });
+    return (
+      <View style={styles.container}>
+        <StatusBar hidden />
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>Story not available</Text>
+          <TouchableOpacity 
+            style={styles.closeButton} 
+            onPress={onClose}
+          >
+            <Text style={styles.buttonText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
   }
 
   return (
@@ -712,6 +748,24 @@ export default function StoryViewer({
 }
 
 const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
   container: {
     flex: 1,
     backgroundColor: '#000',

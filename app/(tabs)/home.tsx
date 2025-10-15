@@ -835,7 +835,6 @@ export default function HomePage() {
         backgroundColor: '#000000',
       }}>
         <StoryBar
-          scrollY={scrollY}
           onPressStory={(usernameOrId: string) => {
             try {
               router.push(`/story/${usernameOrId}`);

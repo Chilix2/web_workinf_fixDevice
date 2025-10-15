@@ -7,12 +7,13 @@ This document saves the current working implementation of the TikTok-style Story
 
 ### 1. StoryBar Component (`components/ui/StoryBar.tsx`)
 - **FlatList Implementation**: Horizontal FlatList with smooth free scrolling
-- **Collapsible Animation**: Height and opacity animation tied to scroll position
+- **Static Height**: Always full height with no collapse animation (prevents black bar overlay)
 - **Free Scrolling**: Natural horizontal scrolling without snapping constraints
 - **Performance Optimizations**: Optimized rendering and touch handling
 - **Story Ring Logic**: Proper unread/seen story ring display
 - **Current User Story**: "Your story" with add button functionality
 - **Touch Priority**: TouchableOpacity-based taps that don't block FlatList scrolling
+- **No Overflow Clipping**: overflow='visible' prevents touch blocking
 
 ### 2. Home Tab Integration (`app/(tabs)/home.tsx`)
 - **Initial View State**: Clean StoryBar-only display with top layer positioning
@@ -31,33 +32,16 @@ const MAX_AVATAR_SIZE = 100; // Maximum avatar size
 // Note: Removed VISIBLE_STORIES constraint for free scrolling
 ```
 
-### Animation Implementation
+### Animation Implementation (DISABLED)
 ```typescript
+// Collapse animation disabled to prevent black bar overlay blocking touches
 const animatedContainerStyle = useAnimatedStyle(() => {
-  if (!scrollY) {
-    return { height: STORY_BAR_HEIGHT, opacity: 1 };
-  }
-  
-  const height = interpolate(
-    scrollY.value,
-    [0, STORY_BAR_HEIGHT],
-    [STORY_BAR_HEIGHT, 0],
-    Extrapolation.CLAMP
-  );
-  
-  const opacity = interpolate(
-    scrollY.value,
-    [0, STORY_BAR_HEIGHT * 0.5, STORY_BAR_HEIGHT],
-    [1, 0.5, 0],
-    Extrapolation.CLAMP
-  );
-  
-  return {
-    height,
-    opacity,
-    overflow: 'hidden',
+  return { 
+    height: 'auto', // Use auto height to accommodate all content
+    opacity: 1,
+    overflow: 'visible', // Always allow content to extend - prevents touch blocking
   };
-}, [scrollY]);
+}, [insets.top]);
 ```
 
 ### Layer Management
@@ -181,12 +165,17 @@ const HORIZONTAL_PADDING = Math.max(0, (width - TOTAL_CONTENT_WIDTH) / 2);
 
 ## Known Working State
 - **Date**: October 15, 2025
-- **Status**: Fully functional StoryBar with free scrolling
-- **Issues**: None - removed snap constraints and GestureDetector blocking
+- **Status**: Fully functional StoryBar with free scrolling and no touch blocking
+- **Issues**: None - all touch blocking issues resolved
 - **Changes**: 
   - Removed `snapToInterval` for natural free scrolling
   - Replaced `GestureDetector` with `TouchableOpacity` to prevent scroll blocking
   - Removed 3.25 stories display constraint
+  - **Disabled collapse animation** to prevent black bar overlay blocking touches
+  - Set `overflow: 'visible'` permanently to prevent clipping
+  - Removed `scrollY` prop from initial view
+  - **Made all scroll containers transparent** to eliminate black bar during horizontal scrolling
+  - Removed redundant black backgrounds from nested components
 - **Next Steps**: Ready for PostCard feed integration
 
 ## Backup Commands

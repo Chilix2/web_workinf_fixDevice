@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { 
   View, 
   Text, 
@@ -132,6 +132,15 @@ export default function StoryViewer({
     if (currentUser) {
       progressAnimations.current = currentUser.segments.map(() => useSharedValue(0));
     }
+  }, [currentUser]);
+
+  // Create animated styles for progress bars
+  const progressStyles = useMemo(() => {
+    return progressAnimations.current.map((progressValue, index) => 
+      useAnimatedStyle(() => ({
+        width: `${progressValue?.value * 100 || 0}%`,
+      }))
+    );
   }, [currentUser]);
 
   // Auto-play logic
@@ -495,12 +504,8 @@ export default function StoryViewer({
               progress = 1; // Completed
             } else if (index === currentSegmentIndex) {
               // Current progress (animated)
-              const progressValue = progressAnimations.current[index];
-              if (progressValue) {
-                const progressStyle = useAnimatedStyle(() => ({
-                  width: `${progressValue.value * 100}%`,
-                }));
-                
+              const progressStyle = progressStyles[index];
+              if (progressStyle) {
                 return (
                   <View key={index} style={styles.progressBackground}>
                     <Reanimated.View

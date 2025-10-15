@@ -6,12 +6,13 @@ This document saves the current working implementation of the TikTok-style Story
 ## Key Features Implemented ✅
 
 ### 1. StoryBar Component (`components/ui/StoryBar.tsx`)
-- **FlatList Implementation**: Converted from ScrollView to FlatList with snapToInterval
+- **FlatList Implementation**: Horizontal FlatList with smooth free scrolling
 - **Collapsible Animation**: Height and opacity animation tied to scroll position
-- **Perfect Centering**: Shows exactly 3.25 stories with calculated spacing
-- **Performance Optimizations**: removeClippedSubviews, optimized rendering
+- **Free Scrolling**: Natural horizontal scrolling without snapping constraints
+- **Performance Optimizations**: Optimized rendering and touch handling
 - **Story Ring Logic**: Proper unread/seen story ring display
 - **Current User Story**: "Your story" with add button functionality
+- **Touch Priority**: TouchableOpacity-based taps that don't block FlatList scrolling
 
 ### 2. Home Tab Integration (`app/(tabs)/home.tsx`)
 - **Initial View State**: Clean StoryBar-only display with top layer positioning
@@ -25,9 +26,9 @@ This document saves the current working implementation of the TikTok-style Story
 ### StoryBar Constants
 ```typescript
 const STORY_BAR_HEIGHT = 120; // Fixed height for consistent collapse animation
-const VISIBLE_STORIES = 3.25; // Show exactly 3.25 stories
 const STORY_GAP = 20; // Gap between stories
 const MAX_AVATAR_SIZE = 100; // Maximum avatar size
+// Note: Removed VISIBLE_STORIES constraint for free scrolling
 ```
 
 ### Animation Implementation
@@ -130,14 +131,18 @@ const HORIZONTAL_PADDING = Math.max(0, (width - TOTAL_CONTENT_WIDTH) / 2);
 ### FlatList Settings
 ```typescript
 <FlatList
-  snapToInterval={STORY_ITEM_WIDTH}
-  decelerationRate="fast"
-  removeClippedSubviews={true}
-  initialNumToRender={4}
-  maxToRenderPerBatch={2}
-  windowSize={6}
+  horizontal={true}
+  showsHorizontalScrollIndicator={false}
+  decelerationRate="normal"
+  bounces={true}
+  pagingEnabled={false}
+  removeClippedSubviews={false}
+  initialNumToRender={8}
+  maxToRenderPerBatch={4}
+  windowSize={10}
   getItemLayout={getItemLayout}
   keyExtractor={keyExtractor}
+  // Note: Removed snapToInterval for free scrolling
 />
 ```
 
@@ -157,9 +162,8 @@ const HORIZONTAL_PADDING = Math.max(0, (width - TOTAL_CONTENT_WIDTH) / 2);
 ## Testing Checklist
 
 ### Visual Verification
-- [ ] StoryBar shows exactly 3.25 stories
-- [ ] Perfect horizontal centering
-- [ ] Smooth scroll snapping between stories
+- [ ] StoryBar allows free horizontal scrolling
+- [ ] Natural scrolling without snapping constraints
 - [ ] Story rings display correctly (unseen/seen/none)
 - [ ] "Your story" shows add button when no stories
 - [ ] Header with "Yours" title, notification bell, profile icon
@@ -167,17 +171,22 @@ const HORIZONTAL_PADDING = Math.max(0, (width - TOTAL_CONTENT_WIDTH) / 2);
 - [ ] No white tab bar bleeding through
 
 ### Functional Testing
-- [ ] Tap story navigates to story viewer
+- [ ] Tap story navigates to story viewer (doesn't block scrolling)
 - [ ] Tap "Your story" opens story creator
 - [ ] Notification bell shows count and navigates
 - [ ] Profile icon navigates to profile
-- [ ] Horizontal scroll works smoothly
+- [ ] Horizontal scroll works smoothly without being blocked
 - [ ] Collapse animation works (when integrated with scroll)
+- [ ] Touch anywhere on story bar initiates smooth scrolling
 
 ## Known Working State
-- **Date**: October 14, 2025
-- **Status**: Fully functional StoryBar implementation
-- **Issues**: None - clean state ready for next features
+- **Date**: October 15, 2025
+- **Status**: Fully functional StoryBar with free scrolling
+- **Issues**: None - removed snap constraints and GestureDetector blocking
+- **Changes**: 
+  - Removed `snapToInterval` for natural free scrolling
+  - Replaced `GestureDetector` with `TouchableOpacity` to prevent scroll blocking
+  - Removed 3.25 stories display constraint
 - **Next Steps**: Ready for PostCard feed integration
 
 ## Backup Commands

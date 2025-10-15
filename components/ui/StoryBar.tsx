@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet, Dimensions, TouchableOpacity } from 'react-native';
-import Reanimated, { useAnimatedStyle, interpolate, Extrapolation, SharedValue, runOnJS } from 'react-native-reanimated';
-import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import { View, Text, FlatList, StyleSheet, Dimensions, TouchableOpacity, Pressable } from 'react-native';
+import Reanimated, { useAnimatedStyle, interpolate, Extrapolation, SharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -167,40 +166,26 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
       ? 'unseen' // Show active story ring for any user with stories (including current user)
       : 'none'; // No ring for users without stories
 
-    // Create tap gesture for avatar area (story viewer)
-    const avatarTapGesture = Gesture.Tap()
-      .maxDuration(200)
-      .shouldCancelWhenOutside(true)
-      .hitSlop({ top: 8, bottom: 8, left: 8, right: 8 }) // Expanded touch area
-      .onStart(() => {
-        'worklet';
-        console.log('🎯 Avatar tap detected');
-        // Add haptic feedback
-        runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
-        // Handle story press
-        if (isCurrentUser && !hasStories) {
-          runOnJS(setShowStoryCreator)(true);
-        } else {
-          runOnJS(handleStoryPress)(creator, index);
-        }
-      });
+    // Handle avatar press
+    const handleAvatarPress = () => {
+      console.log('🎯 Avatar tap detected');
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      if (isCurrentUser && !hasStories) {
+        setShowStoryCreator(true);
+      } else {
+        handleStoryPress(creator, index);
+      }
+    };
 
-    // Create tap gesture for username area (user profile)
-    const usernameTapGesture = Gesture.Tap()
-      .maxDuration(200)
-      .shouldCancelWhenOutside(true)
-      .hitSlop({ top: 8, bottom: 8, left: 8, right: 8 }) // Expanded touch area
-      .onStart(() => {
-        'worklet';
-        console.log('🎯 Username tap detected for:', creator.username);
-        // Add haptic feedback
-        runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
-        // Navigate to user profile instead of story
-        runOnJS(onUserPress)(creator.id || creator.username);
-      });
+    // Handle username press
+    const handleUsernamePress = () => {
+      console.log('🎯 Username tap detected for:', creator.username);
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      onUserPress(creator.id || creator.username);
+    };
 
     return (
-      <Reanimated.View 
+      <View 
         style={styles.storyItemContainer}
         accessible={true}
         accessibilityRole="button"
@@ -208,46 +193,46 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
       >
         <View style={styles.storyItemContent}>
           {/* Avatar area - opens story viewer */}
-          <GestureDetector gesture={avatarTapGesture}>
-            <View 
-              style={styles.avatarTouchArea}
-              accessible={true}
-              accessibilityRole="button"
-              accessibilityLabel={isCurrentUser ? 'Your story' : `View ${user.name || user.username}'s story`}
-              accessibilityHint="Double tap to open story"
-            >
-              <UserAvatar
-                user={user}
-                size={STORY_AVATAR_SIZE}
-                showUsername={false} // Don't show username in avatar component
-                showStoryRing={true}
-                storyStatus={storyStatus}
-                showAddButton={isCurrentUser && !hasStories}
-                onPress={undefined} // Completely disable UserAvatar touch handling
-                onAddStory={undefined} // Handle via gesture
-              />
-            </View>
-          </GestureDetector>
+          <TouchableOpacity 
+            style={styles.avatarTouchArea}
+            onPress={handleAvatarPress}
+            activeOpacity={0.7}
+            accessible={true}
+            accessibilityRole="button"
+            accessibilityLabel={isCurrentUser ? 'Your story' : `View ${user.name || user.username}'s story`}
+            accessibilityHint="Tap to open story"
+          >
+            <UserAvatar
+              user={user}
+              size={STORY_AVATAR_SIZE}
+              showUsername={false}
+              showStoryRing={true}
+              storyStatus={storyStatus}
+              showAddButton={isCurrentUser && !hasStories}
+              onPress={undefined}
+              onAddStory={undefined}
+            />
+          </TouchableOpacity>
           
           {/* Username area - opens user profile */}
-          <GestureDetector gesture={usernameTapGesture}>
-            <View 
-              style={styles.usernameTouchArea}
-              accessible={true}
-              accessibilityRole="button"
-              accessibilityLabel={`View ${user.name || user.username}'s profile`}
-              accessibilityHint="Double tap to open profile"
+          <TouchableOpacity 
+            style={styles.usernameTouchArea}
+            onPress={handleUsernamePress}
+            activeOpacity={0.7}
+            accessible={true}
+            accessibilityRole="button"
+            accessibilityLabel={`View ${user.name || user.username}'s profile`}
+            accessibilityHint="Tap to open profile"
+          >
+            <Text
+              style={styles.storyUsername}
+              numberOfLines={1}
             >
-              <Text
-                style={styles.storyUsername}
-                numberOfLines={1}
-              >
-                {user.isCurrentUser ? 'Your story' : (user.username || user.name || 'No username')}
-              </Text>
-            </View>
-          </GestureDetector>
+              {user.isCurrentUser ? 'Your story' : (user.username || user.name || 'No username')}
+            </Text>
+          </TouchableOpacity>
         </View>
-      </Reanimated.View>
+      </View>
     );
   }, [handleStoryPress, convertToUser, setShowStoryCreator, onUserPress]);
 
@@ -367,50 +352,18 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
           style={styles.scrollViewStyle}
-          snapToInterval={STORY_ITEM_WIDTH} // Snap to each story item
-          snapToAlignment="start" // Start alignment for consistent snapping
-          decelerationRate="normal" // Normal deceleration for natural feel
-          bounces={false} // Disable bounces to prevent lag
-          scrollEventThrottle={1} // Maximum responsiveness for immediate scroll detection
-          removeClippedSubviews={false} // Keep false to prevent touch issues
-          initialNumToRender={8} // Pre-render more items
-          maxToRenderPerBatch={4} // Larger batches
-          windowSize={10} // Larger window
-          updateCellsBatchingPeriod={16} // Faster updates for immediate response
-          disableIntervalMomentum={true} // Enable precise snapping
-          nestedScrollEnabled={false} // Prevent conflicts
-          directionalLockEnabled={true} // Lock to horizontal only
-          alwaysBounceHorizontal={false} // No horizontal bounce
-          pagingEnabled={false} // Custom snap behavior
-          scrollsToTop={false} // Prevent accidental scroll to top
-          keyboardShouldPersistTaps="handled" // Allow taps while maintaining scroll priority
-          onScrollBeginDrag={() => {
-            console.log('📜 StoryBar: Immediate scroll started');
-          }}
-          onMomentumScrollEnd={(event) => {
-            // Enhanced scroll end handling with proper snapping
-            const offsetX = event.nativeEvent.contentOffset.x;
-            const snapIndex = Math.round(offsetX / STORY_ITEM_WIDTH);
-            setCurrentScrollIndex(snapIndex);
-            console.log('📜 StoryBar: Snapped to index:', snapIndex);
-            
-            // Non-blocking haptic feedback
-            requestAnimationFrame(() => {
-              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-            });
-          }}
-          onScrollEndDrag={(event) => {
-            // Immediate response to drag end
-            const velocity = event.nativeEvent.velocity?.x || 0;
-            console.log('📜 StoryBar: Drag ended - velocity:', velocity);
-            
-            // Haptic feedback for any scroll gesture
-            if (Math.abs(velocity) > 50) {
-              requestAnimationFrame(() => {
-                Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-              });
-            }
-          }}
+          decelerationRate="normal"
+          bounces={true}
+          scrollEventThrottle={16}
+          removeClippedSubviews={false}
+          initialNumToRender={8}
+          maxToRenderPerBatch={4}
+          windowSize={10}
+          nestedScrollEnabled={false}
+          directionalLockEnabled={true}
+          alwaysBounceHorizontal={true}
+          pagingEnabled={false}
+          scrollsToTop={false}
           ListEmptyComponent={() => (
             <View style={styles.noCreatorsContainer}>
               <Text style={styles.noCreatorsText}>No stories available</Text>

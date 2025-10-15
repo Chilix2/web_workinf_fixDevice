@@ -90,7 +90,6 @@ export default function StoryViewer({
 
   const insets = useSafeAreaInsets();
   const videoRef = useRef<Video>(null);
-  const progressAnimations = useRef<Reanimated.SharedValue<number>[]>([]);
   const storyTimer = useRef<NodeJS.Timeout | null>(null);
   
   const [currentUserIndex, setCurrentUserIndex] = useState(initialUserIndex);
@@ -145,25 +144,13 @@ export default function StoryViewer({
     }
   };
 
-  // Initialize progress animations
-  useEffect(() => {
-    if (currentUser) {
-      // Initialize progress animations for each segment
-      const newAnimations = currentUser.segments.map(() => useSharedValue(0));
-      progressAnimations.current = newAnimations;
-    }
-  }, [currentUser]);
-
-  // Create animated styles for progress bars
-  const progressStyles = useMemo(() => {
-    if (!progressAnimations.current.length) return [];
-    
-    return progressAnimations.current.map((progressValue) => 
-      useAnimatedStyle(() => ({
-        width: `${(progressValue?.value || 0) * 100}%`,
-      }))
-    );
-  }, [progressAnimations.current.length]);
+  // Simplified progress animation system - avoid any potential hook issues
+  const progressAnimation = useSharedValue(0);
+  
+  // Simple animated style for single progress bar
+  const progressStyle = useAnimatedStyle(() => ({
+    width: `${(progressAnimation.value || 0) * 100}%`,
+  }));
 
   // Auto-play logic
   useEffect(() => {
@@ -178,11 +165,10 @@ export default function StoryViewer({
   }, [currentUserIndex, currentSegmentIndex, isPaused]);
 
   const startProgress = () => {
-    const progressValue = progressAnimations.current[currentSegmentIndex];
-    if (!progressValue || !currentSegment) return;
+    if (!currentSegment) return;
 
     // Reset current progress
-    progressValue.value = 0;
+    progressAnimation.value = 0;
 
     // Determine duration based on media type
     const duration = currentSegment.mediaType === 'video' 
@@ -190,7 +176,7 @@ export default function StoryViewer({
       : STORY_DURATION_IMAGE;
 
     // Animate progress bar using Reanimated
-    progressValue.value = withTiming(1, { duration }, (finished) => {
+    progressAnimation.value = withTiming(1, { duration }, (finished) => {
       'worklet';
       if (finished && !isPaused) {
         runOnJS(goToNext)();
@@ -200,11 +186,8 @@ export default function StoryViewer({
 
   const pauseProgress = () => {
     setIsPaused(true);
-    const progressValue = progressAnimations.current[currentSegmentIndex];
-    if (progressValue) {
-      // Stop the animation by setting it to its current value
-      progressValue.value = progressValue.value;
-    }
+    // Stop the animation by setting it to its current value
+    progressAnimation.value = progressAnimation.value;
   };
 
   const resumeProgress = () => {
@@ -558,17 +541,14 @@ export default function StoryViewer({
             if (index < currentSegmentIndex) {
               progress = 1; // Completed
             } else if (index === currentSegmentIndex) {
-              // Current progress (animated)
-              const progressStyle = progressStyles[index];
-              if (progressStyle) {
-                return (
-                  <View key={index} style={styles.progressBackground}>
-                    <Reanimated.View
-                      style={[styles.progressBar, progressStyle]}
-                    />
-                  </View>
-                );
-              }
+              // Current progress (animated) - use single progress style
+              return (
+                <View key={index} style={styles.progressBackground}>
+                  <Reanimated.View
+                    style={[styles.progressBar, progressStyle]}
+                  />
+                </View>
+              );
             }
             
             return (

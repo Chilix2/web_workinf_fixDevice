@@ -39,6 +39,16 @@ export interface StoryReaction {
   timestamp: string;
 }
 
+export interface EmojiReaction {
+  id: string;
+  emoji: string;
+  x: number;
+  y: number;
+  scale: number;
+  rotation: number;
+  createdAt: number;
+}
+
 export interface StoryReply {
   text: string;
   storyId: string;

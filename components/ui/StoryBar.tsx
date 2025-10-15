@@ -167,13 +167,16 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
       ? 'unseen' // Show active story ring for any user with stories (including current user)
       : 'none'; // No ring for users without stories
 
-    // Create tap gesture that only triggers if no scrolling occurred
-    const tapGesture = Gesture.Tap()
-      .maxDuration(200) // Shorter duration for quicker response
-      .shouldCancelWhenOutside(true) // Cancel if finger moves outside
+    // Create tap gesture for avatar area (story viewer)
+    const avatarTapGesture = Gesture.Tap()
+      .maxDuration(200)
+      .shouldCancelWhenOutside(true)
+      .hitSlop({ top: 8, bottom: 8, left: 8, right: 8 }) // Expanded touch area
       .onStart(() => {
         'worklet';
-        console.log('🎯 Story tap detected');
+        console.log('🎯 Avatar tap detected');
+        // Add haptic feedback
+        runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
         // Handle story press
         if (isCurrentUser && !hasStories) {
           runOnJS(setShowStoryCreator)(true);
@@ -182,25 +185,71 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
         }
       });
 
+    // Create tap gesture for username area (user profile)
+    const usernameTapGesture = Gesture.Tap()
+      .maxDuration(200)
+      .shouldCancelWhenOutside(true)
+      .hitSlop({ top: 8, bottom: 8, left: 8, right: 8 }) // Expanded touch area
+      .onStart(() => {
+        'worklet';
+        console.log('🎯 Username tap detected for:', creator.username);
+        // Add haptic feedback
+        runOnJS(Haptics.impactAsync)(Haptics.ImpactFeedbackStyle.Light);
+        // Navigate to user profile instead of story
+        runOnJS(onUserPress)(creator.id || creator.username);
+      });
+
     return (
-      <GestureDetector gesture={tapGesture}>
-        <Reanimated.View style={styles.storyItemContainer}>
-          <View style={styles.storyItemContent}>
-            <UserAvatar
-              user={user}
-              size={STORY_AVATAR_SIZE}
-              showUsername={true}
-              showStoryRing={true}
-              storyStatus={storyStatus}
-              showAddButton={isCurrentUser && !hasStories}
-              onPress={undefined} // Completely disable UserAvatar touch handling
-              onAddStory={undefined} // Handle via gesture
-            />
-          </View>
-        </Reanimated.View>
-      </GestureDetector>
+      <Reanimated.View 
+        style={styles.storyItemContainer}
+        accessible={true}
+        accessibilityRole="button"
+        accessibilityLabel={isCurrentUser ? 'Your story' : `${user.name || user.username}'s story`}
+      >
+        <View style={styles.storyItemContent}>
+          {/* Avatar area - opens story viewer */}
+          <GestureDetector gesture={avatarTapGesture}>
+            <View 
+              style={styles.avatarTouchArea}
+              accessible={true}
+              accessibilityRole="button"
+              accessibilityLabel={isCurrentUser ? 'Your story' : `View ${user.name || user.username}'s story`}
+              accessibilityHint="Double tap to open story"
+            >
+              <UserAvatar
+                user={user}
+                size={STORY_AVATAR_SIZE}
+                showUsername={false} // Don't show username in avatar component
+                showStoryRing={true}
+                storyStatus={storyStatus}
+                showAddButton={isCurrentUser && !hasStories}
+                onPress={undefined} // Completely disable UserAvatar touch handling
+                onAddStory={undefined} // Handle via gesture
+              />
+            </View>
+          </GestureDetector>
+          
+          {/* Username area - opens user profile */}
+          <GestureDetector gesture={usernameTapGesture}>
+            <View 
+              style={styles.usernameTouchArea}
+              accessible={true}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${user.name || user.username}'s profile`}
+              accessibilityHint="Double tap to open profile"
+            >
+              <Text
+                style={styles.storyUsername}
+                numberOfLines={1}
+              >
+                {user.isCurrentUser ? 'Your story' : (user.username || user.name || 'No username')}
+              </Text>
+            </View>
+          </GestureDetector>
+        </View>
+      </Reanimated.View>
     );
-  }, [handleStoryPress, convertToUser, setShowStoryCreator]);
+  }, [handleStoryPress, convertToUser, setShowStoryCreator, onUserPress]);
 
   // FlatList performance optimizations
   const getItemLayout = useCallback((data: any, index: number) => ({
@@ -265,6 +314,9 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
             <TouchableOpacity 
               style={styles.notificationIconContainer}
               onPress={() => router.push('/notifications')}
+              accessibilityRole="button"
+              accessibilityLabel="Notifications"
+              accessibilityHint={`${notificationCount} unread notification${notificationCount !== 1 ? 's' : ''}`}
               activeOpacity={0.7}
             >
               <View style={styles.bellIconContainer}>
@@ -284,6 +336,9 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
             <TouchableOpacity 
               style={styles.profileIconContainer}
               onPress={() => router.push('/(tabs)/your-profile')}
+              accessibilityRole="button"
+              accessibilityLabel="Your profile"
+              accessibilityHint="Double tap to view your profile"
               activeOpacity={0.7}
             >
               <UserAvatar
@@ -392,7 +447,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   leftSpacer: {
-    width: 76, // Match the width of rightSection (32 + 12 + 32 = 76px)
+    width: 100, // Match the width of rightSection (44 + 12 + 44 = 100px)
   },
   headline: {
     fontSize: 24, // Increased TikTok font size
@@ -408,9 +463,9 @@ const styles = StyleSheet.create({
     gap: 12,
   },
   notificationIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
     alignItems: 'center',
     justifyContent: 'center',
@@ -421,9 +476,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   profileIconContainer: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
@@ -481,8 +536,8 @@ const styles = StyleSheet.create({
     width: STORY_ITEM_WIDTH, // Full calculated width for proper spacing
     marginRight: STORY_GAP, // Use calculated gap for proper spacing
     backgroundColor: 'transparent', // Transparent to not interfere with scrolling
-    paddingVertical: 4, // Minimal padding for touch area
-    minHeight: 110, // Cover entire story area including username
+    paddingVertical: 8, // Increased padding for better touch area
+    minHeight: 120, // Increased height for better touch coverage
     justifyContent: 'center', // Center content vertically
     // Debug: Uncomment to visualize full touch areas
     // borderWidth: 2,
@@ -494,6 +549,26 @@ const styles = StyleSheet.create({
     backgroundColor: '#000000', // Black background for content
     borderRadius: 8, // Slight rounding for better visual
     paddingVertical: 2, // Minimal padding around content
+  },
+  avatarTouchArea: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4, // Touch area padding around avatar
+  },
+  usernameTouchArea: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4, // Touch area padding around username
+    paddingHorizontal: 8, // Horizontal padding for easier tapping
+    marginTop: 5, // Space between avatar and username
+    minHeight: 20, // Minimum height for touch area
+  },
+  storyUsername: {
+    fontSize: 12,
+    color: '#FFFFFF', // White text on black background
+    textAlign: 'center',
+    fontWeight: '500',
+    width: 80, // Match UserAvatar username width
   },
   partialStory: {
     width: STORY_ITEM_WIDTH * 0.25, // Use calculated story item width

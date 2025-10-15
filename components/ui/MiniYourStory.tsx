@@ -2,6 +2,7 @@ import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
+import * as Haptics from 'expo-haptics';
 import Svg, { Circle, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 
 interface MiniYourStoryProps {
@@ -57,7 +58,14 @@ export default function MiniYourStory({
 
   return (
     <TouchableOpacity
-      onPress={onPress}
+      onPress={() => {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPress();
+      }}
+      hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+      accessibilityRole="button"
+      accessibilityLabel={hasStories ? "Your story" : "Add your story"}
+      accessibilityHint={hasStories ? "Double tap to view your story" : "Double tap to create a story"}
       style={[styles.container, { width: size, height: size }]}
       activeOpacity={0.7}
     >
@@ -78,7 +86,13 @@ export default function MiniYourStory({
         {/* Add Story Button - Only show when no stories */}
         {!hasStories && onAddStory && (
           <TouchableOpacity
-            onPress={onAddStory}
+            onPress={() => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              onAddStory();
+            }}
+            hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}
+            accessibilityRole="button"
+            accessibilityLabel="Add story button"
             style={[styles.addButton, {
               width: size * 0.5625, // 18px for 32px avatar
               height: size * 0.5625,

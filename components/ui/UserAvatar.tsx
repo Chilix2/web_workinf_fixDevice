@@ -197,13 +197,17 @@ export function UserAvatar({
           {showAddButton && user.isCurrentUser && effectiveStoryStatus === 'none' && onAddStory && (
             <TouchableOpacity
               onPress={onAddStory}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Add your story"
+              accessibilityHint="Double tap to create a new story"
               style={{
                 position: 'absolute',
-                bottom: compact ? 0 : 0, // Positioned at bottom edge like TikTok
-                right: compact ? 0 : 0, // Positioned at right edge like TikTok
-                width: compact ? 18 : 24, // Fixed size for consistency
-                height: compact ? 18 : 24, // Fixed size for consistency
-                borderRadius: compact ? 9 : 12, // Half of width/height
+                bottom: compact ? -2 : -2, // Positioned at bottom edge like TikTok
+                right: compact ? -2 : -2, // Positioned at right edge like TikTok
+                width: compact ? 28 : 32, // Increased size for better touch target
+                height: compact ? 28 : 32, // Increased size for better touch target
+                borderRadius: compact ? 14 : 16, // Half of width/height
                 backgroundColor: '#833AB4', // Reverted to our purple color
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -220,9 +224,9 @@ export function UserAvatar({
             >
               <Text style={{
                 color: '#FFFFFF',
-                fontSize: compact ? 12 : 14, // Fixed size for consistency
+                fontSize: compact ? 14 : 16, // Increased font size
                 fontWeight: '700',
-                lineHeight: compact ? 12 : 14, // Match fontSize for perfect centering
+                lineHeight: compact ? 14 : 16, // Match fontSize for perfect centering
               }}>+</Text>
             </TouchableOpacity>
           )}

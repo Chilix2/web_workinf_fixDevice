@@ -465,7 +465,7 @@ export default function StoryViewer({
       <StatusBar hidden />
       
       <GestureDetector gesture={combinedGesture}>
-        <Animated.View style={[styles.storyContainer, animatedStyle]}>
+        <Reanimated.View style={[styles.storyContainer, animatedStyle]}>
           {/* Media Background */}
           {renderMedia()}
           
@@ -483,7 +483,7 @@ export default function StoryViewer({
               </Text>
             </View>
           )}
-        </Animated.View>
+        </Reanimated.View>
       </GestureDetector>
 
       {/* Progress Bars - Instagram Style at Top */}
@@ -635,7 +635,7 @@ export default function StoryViewer({
       )}
 
       {/* Comment Section */}
-      <Animated.View style={[styles.commentSection, commentSectionStyle]}>
+      <Reanimated.View style={[styles.commentSection, commentSectionStyle]}>
         <View style={styles.commentSectionHeader}>
           <View style={styles.commentSectionHandle} />
           <Text style={styles.commentSectionTitle}>Comments</Text>
@@ -675,7 +675,7 @@ export default function StoryViewer({
             <Send size={20} color={commentText.trim() ? "white" : "rgba(255, 255, 255, 0.3)"} />
           </TouchableOpacity>
         </View>
-      </Animated.View>
+      </Reanimated.View>
 
       {/* Touring Tooltips */}
       {showTouringTips && (

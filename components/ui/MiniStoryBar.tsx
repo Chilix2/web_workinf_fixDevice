@@ -1,6 +1,7 @@
 import React from 'react';
 import { ScrollView, View, StyleSheet, Dimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
 import UserAvatar from './UserAvatar';
 import MiniYourStory from './MiniYourStory';
@@ -20,7 +21,8 @@ const { width } = Dimensions.get('window');
 const MINI_HORIZONTAL_PADDING = 16;
 const MINI_OVERLAP_OFFSET = -20; // More aggressive overlap like TikTok
 const MINI_AVATAR_SIZE = 32; // Smaller size like TikTok
-const MINI_STORY_WIDTH = 40; // Fixed width for each story container
+const MINI_STORY_WIDTH = 40; // Fixed width for each story container (visual)
+const MINI_TOUCH_AREA = 48; // Minimum accessibility touch size
 
 const MiniStoryBar: React.FC<MiniStoryBarProps> = ({ 
   onPressStory, 
@@ -114,6 +116,9 @@ const MiniStoryBar: React.FC<MiniStoryBarProps> = ({
       isCurrentUser: creator.isCurrentUser,
       hasStories: creator.stories?.length > 0
     });
+    
+    // Add haptic feedback
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     
     if (creator.username === 'current_user' || creator.isCurrentUser) {
       // Handle "Your Story" tap
@@ -274,8 +279,10 @@ const styles = StyleSheet.create({
   storyItem: {
     alignItems: 'center',
     justifyContent: 'center',
-    width: MINI_STORY_WIDTH, // Fixed width for consistent overlapping
-    height: MINI_STORY_WIDTH, // Square container
+    width: MINI_TOUCH_AREA, // Larger touch area for accessibility
+    height: MINI_TOUCH_AREA, // Larger touch area for accessibility
+    // Debug: Uncomment to visualize touch areas
+    // backgroundColor: 'rgba(255, 0, 0, 0.1)',
   },
 });
 

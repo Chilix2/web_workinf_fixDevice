@@ -1,0 +1,1008 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  View, 
+  Text, 
+  TouchableOpacity, 
+  StyleSheet, 
+  Dimensions,
+  StatusBar,
+  TextInput,
+  Alert,
+  Animated,
+  PanResponder
+} from 'react-native';
+import { X, Heart, Smile, ArrowLeft, ArrowRight, Send, MessageCircle } from 'lucide-react-native';
+import { SaveIcon, UpvoteIcon } from './ActionIcons';
+import { LinearGradient } from 'expo-linear-gradient';
+import { Image } from 'expo-image';
+import { Video, ResizeMode } from 'expo-av';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { activeTheme } from '../../constants/themes';
+import { markStoryAsViewed } from '../../utils/storyStateManager';
+import { EmojiReaction } from '../../types/story';
+import EmojiAnimations from './EmojiAnimations';
+import ShareActionSheet from './ShareActionSheet';
+import { getProfileImageStyle } from '../../utils/profileImageUtils';
+
+const { width, height } = Dimensions.get('window');
+const STORY_DURATION_IMAGE = 5000; // 5 seconds for images
+const STORY_DURATION_VIDEO = 15000; // 15 seconds for videos
+const PROGRESS_HEIGHT = 3;
+
+interface StorySegment {
+  id: string;
+  mediaUri: string;
+  mediaType: 'image' | 'video';
+  duration?: number;
+  textOverlay?: string;
+}
+
+interface StoryUser {
+  id: string;
+  username: string;
+  avatar: string;
+  segments: StorySegment[];
+}
+
+interface StoryViewerAndroidProps {
+  users: StoryUser[];
+  initialUserIndex: number;
+  initialSegmentIndex: number;
+  onClose: () => void;
+  onUserPress?: (userId: string) => void;
+}
+
+// Enhanced emoji reactions for Instagram-style experience
+const EMOJI_REACTIONS = ['❤️', '😍', '🔥', '👏', '😂', '😮', '💯', '🙌'];
+
+// Mock comments for the story
+const MOCK_COMMENTS = [
+  { id: '1', username: 'fashionista', text: 'Love this look! 🔥', avatar: 'https://images.unsplash.com/photo-1494790108755-2616b612b786?w=100&h=100&fit=crop&crop=face' },
+  { id: '2', username: 'style_queen', text: 'Where did you get this? 😍', avatar: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=100&h=100&fit=crop&crop=face' },
+  { id: '3', username: 'trend_setter', text: 'Absolutely stunning! ✨', avatar: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=100&h=100&fit=crop&crop=face' },
+];
+
+export default function StoryViewerAndroid({
+  users,
+  initialUserIndex = 0,
+  initialSegmentIndex = 0,
+  onClose,
+  onUserPress,
+}: StoryViewerAndroidProps) {
+  console.log('🎬 StoryViewerAndroid: Component initialized with:', {
+    userCount: users.length,
+    initialUserIndex,
+    initialSegmentIndex,
+    firstUser: users[0]?.username,
+    firstUserSegments: users[0]?.segments.length,
+  });
+
+  const insets = useSafeAreaInsets();
+  const videoRef = useRef<Video>(null);
+  const storyTimer = useRef<NodeJS.Timeout | null>(null);
+  
+  const [currentUserIndex, setCurrentUserIndex] = useState(initialUserIndex);
+  const [currentSegmentIndex, setCurrentSegmentIndex] = useState(initialSegmentIndex);
+  const [isPaused, setIsPaused] = useState(false);
+  const [showReactions, setShowReactions] = useState(false);
+  const [reactionBursts, setReactionBursts] = useState<EmojiReaction[]>([]);
+  const [showComments, setShowComments] = useState(false);
+  const [isReactionCooldown, setIsReactionCooldown] = useState(false);
+  const [commentText, setCommentText] = useState('');
+  const [showShareModal, setShowShareModal] = useState(false);
+  const [isLiked, setIsLiked] = useState(false);
+  const [storyLikes, setStoryLikes] = useState(0);
+  const [showCommentTab, setShowCommentTab] = useState(false);
+
+  // Android-compatible animations using React Native's Animated API
+  const progressAnimation = useRef(new Animated.Value(0)).current;
+  const translateX = useRef(new Animated.Value(0)).current;
+  const scale = useRef(new Animated.Value(1)).current;
+  const commentSectionTranslateY = useRef(new Animated.Value(height)).current;
+
+  const currentUser = users[currentUserIndex];
+  const currentSegment = currentUser?.segments[currentSegmentIndex];
+  const totalSegments = currentUser?.segments.length || 0;
+
+  console.log('🎬 StoryViewerAndroid: Current state:', {
+    currentUserIndex,
+    currentSegmentIndex,
+    currentUser: currentUser?.username,
+    currentSegment: currentSegment?.id,
+    totalSegments,
+  });
+
+  // Auto-play logic
+  useEffect(() => {
+    if (!isPaused && currentSegment) {
+      startProgress();
+    }
+    return () => {
+      if (storyTimer.current) {
+        clearTimeout(storyTimer.current);
+      }
+    };
+  }, [currentUserIndex, currentSegmentIndex, isPaused]);
+
+  const startProgress = () => {
+    if (!currentSegment) return;
+
+    // Reset current progress
+    progressAnimation.setValue(0);
+
+    // Determine duration based on media type
+    const duration = currentSegment.mediaType === 'video' 
+      ? (currentSegment.duration || STORY_DURATION_VIDEO) 
+      : STORY_DURATION_IMAGE;
+
+    // Animate progress bar using React Native Animated
+    Animated.timing(progressAnimation, {
+      toValue: 1,
+      duration,
+      useNativeDriver: false, // Width animations require useNativeDriver: false
+    }).start((finished) => {
+      if (finished && !isPaused) {
+        goToNext();
+      }
+    });
+  };
+
+  const pauseProgress = () => {
+    setIsPaused(true);
+    progressAnimation.stopAnimation();
+  };
+
+  const resumeProgress = () => {
+    setIsPaused(false);
+  };
+
+  const goToNext = () => {
+    if (currentSegmentIndex < totalSegments - 1) {
+      setCurrentSegmentIndex(currentSegmentIndex + 1);
+    } else if (currentUserIndex < users.length - 1) {
+      if (currentUser) {
+        markStoryAsViewed(currentUser.id);
+      }
+      setCurrentUserIndex(currentUserIndex + 1);
+      setCurrentSegmentIndex(0);
+    } else {
+      if (currentUser) {
+        markStoryAsViewed(currentUser.id);
+      }
+      onClose();
+    }
+  };
+
+  const goToPrevious = () => {
+    if (currentSegmentIndex > 0) {
+      setCurrentSegmentIndex(currentSegmentIndex - 1);
+    } else if (currentUserIndex > 0) {
+      const prevUserIndex = currentUserIndex - 1;
+      setCurrentUserIndex(prevUserIndex);
+      setCurrentSegmentIndex(users[prevUserIndex].segments.length - 1);
+    }
+  };
+
+  const goToNextUser = () => {
+    if (currentUser) {
+      markStoryAsViewed(currentUser.id);
+    }
+    
+    if (currentUserIndex < users.length - 1) {
+      setCurrentUserIndex(currentUserIndex + 1);
+      setCurrentSegmentIndex(0);
+    } else {
+      onClose();
+    }
+  };
+
+  const goToPreviousUser = () => {
+    if (currentUserIndex > 0) {
+      const prevUserIndex = currentUserIndex - 1;
+      setCurrentUserIndex(prevUserIndex);
+      setCurrentSegmentIndex(users[prevUserIndex].segments.length - 1);
+    }
+  };
+
+  // Android-compatible gesture handling
+  const panResponder = PanResponder.create({
+    onStartShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: () => true,
+    
+    onPanResponderGrant: (evt) => {
+      pauseProgress();
+    },
+    
+    onPanResponderMove: (evt, gestureState) => {
+      translateX.setValue(gestureState.dx);
+      const progress = Math.abs(gestureState.dx) / width;
+      scale.setValue(1 - progress * 0.1);
+    },
+    
+    onPanResponderRelease: (evt, gestureState) => {
+      const shouldSwipe = Math.abs(gestureState.vx) > 0.5 || Math.abs(gestureState.dx) > width * 0.3;
+      
+      if (shouldSwipe) {
+        if (gestureState.dx > 0) {
+          goToPreviousUser();
+        } else {
+          goToNextUser();
+        }
+      } else {
+        resumeProgress();
+      }
+      
+      Animated.parallel([
+        Animated.spring(translateX, { toValue: 0, useNativeDriver: true }),
+        Animated.spring(scale, { toValue: 1, useNativeDriver: true })
+      ]).start();
+    },
+  });
+
+  const handleTap = (event: any) => {
+    const tapX = event.nativeEvent.locationX;
+    
+    if (showComments || showCommentTab) return;
+    
+    if (tapX < width / 3) {
+      goToPrevious();
+    } else if (tapX > (width * 2) / 3) {
+      goToNext();
+    } else {
+      if (isPaused) {
+        resumeProgress();
+      } else {
+        pauseProgress();
+      }
+    }
+  };
+
+  const handleDoubleTap = () => {
+    handleLike();
+  };
+
+  const handleEmojiReaction = (emoji: string) => {
+    if (isReactionCooldown) return;
+    if (reactionBursts.length > 3) return;
+    
+    setIsReactionCooldown(true);
+    setTimeout(() => setIsReactionCooldown(false), 500);
+    
+    const id = Date.now().toString();
+    const x = Math.random() * (width - 100) + 50;
+    const y = height * 0.6 + Math.random() * 100;
+    
+    const newReaction: EmojiReaction = {
+      id,
+      emoji,
+      x,
+      y,
+      scale: 1 + Math.random() * 0.3,
+      rotation: (Math.random() - 0.5) * 20,
+      createdAt: Date.now(),
+    };
+    
+    setReactionBursts(prev => [...prev, newReaction]);
+    setShowReactions(false);
+  };
+
+  const handleReactionComplete = (id: string) => {
+    setReactionBursts(prev => prev.filter(burst => burst.id !== id));
+  };
+
+  const handleLike = () => {
+    setIsLiked(prev => !prev);
+    setStoryLikes(prev => isLiked ? prev - 1 : prev + 1);
+    
+    const heartReaction: EmojiReaction = {
+      id: `like_${Date.now()}`,
+      emoji: '❤️',
+      x: width * 0.5,
+      y: height * 0.5,
+      scale: 1.2,
+      rotation: 0,
+      createdAt: Date.now(),
+    };
+    setReactionBursts(prev => [...prev, heartReaction]);
+    
+    console.log(`Story ${currentUser?.id} ${isLiked ? 'unliked' : 'liked'}`);
+  };
+
+  const handleShare = () => {
+    setShowShareModal(true);
+  };
+
+  const handleCommentSubmit = () => {
+    if (commentText.trim()) {
+      setCommentText('');
+      Alert.alert('Comment posted!', 'Your comment has been added to the story.');
+    }
+  };
+
+  const toggleComments = () => {
+    setShowCommentTab(!showCommentTab);
+    setShowComments(!showComments);
+    if (!showComments) {
+      Animated.spring(commentSectionTranslateY, {
+        toValue: height * 0.4,
+        useNativeDriver: true,
+      }).start();
+    } else {
+      Animated.spring(commentSectionTranslateY, {
+        toValue: height,
+        useNativeDriver: true,
+      }).start();
+    }
+  };
+
+  const renderMedia = () => {
+    if (!currentSegment) return null;
+
+    if (currentSegment.mediaType === 'video') {
+      return (
+        <Video
+          ref={videoRef}
+          source={{ uri: currentSegment.mediaUri }}
+          style={styles.media}
+          shouldPlay={!isPaused}
+          isLooping={false}
+          isMuted={false}
+          resizeMode={ResizeMode.COVER}
+          useNativeControls={false}
+        />
+      );
+    }
+
+    return (
+      <Image
+        source={{ uri: currentSegment.mediaUri }}
+        style={styles.media}
+        contentFit="cover"
+        transition={300}
+      />
+    );
+  };
+
+  if (!currentUser || !currentSegment) {
+    console.error('🎬 StoryViewerAndroid: Missing data!', {
+      currentUser: !!currentUser,
+      currentSegment: !!currentSegment,
+      userCount: users.length,
+      currentUserIndex,
+      currentSegmentIndex,
+    });
+    return (
+      <View style={styles.container}>
+        <StatusBar hidden />
+        <View style={styles.centered}>
+          <Text style={styles.errorText}>Story not available</Text>
+          <TouchableOpacity style={styles.closeButton} onPress={onClose}>
+            <Text style={styles.buttonText}>Close</Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <StatusBar hidden />
+      
+      <Animated.View 
+        style={[
+          styles.storyContainer, 
+          { 
+            transform: [
+              { translateX },
+              { scale }
+            ] 
+          }
+        ]}
+        {...panResponder.panHandlers}
+      >
+        <TouchableOpacity 
+          style={StyleSheet.absoluteFill}
+          onPress={handleTap}
+          activeOpacity={1}
+        >
+          {/* Media Background */}
+          {renderMedia()}
+          
+          {/* Dark overlay */}
+          <LinearGradient
+            colors={['rgba(0,0,0,0.4)', 'transparent', 'rgba(0,0,0,0.4)']}
+            style={StyleSheet.absoluteFill}
+          />
+
+          {/* Text Overlay */}
+          {currentSegment.textOverlay && (
+            <View style={styles.textOverlayContainer}>
+              <Text style={styles.textOverlay}>
+                {currentSegment.textOverlay}
+              </Text>
+            </View>
+          )}
+        </TouchableOpacity>
+      </Animated.View>
+
+      {/* Progress Bars - Instagram Style at Top */}
+      <View style={[styles.progressSection, { paddingTop: insets.top + 4 }]}>
+        <View style={styles.progressTrack}>
+          {currentUser.segments.map((_, index) => {
+            let progress = 0;
+            if (index < currentSegmentIndex) {
+              progress = 1; // Completed
+            } else if (index === currentSegmentIndex) {
+              // Current progress (animated)
+              return (
+                <View key={index} style={styles.progressBackground}>
+                  <Animated.View
+                    style={[
+                      styles.progressBar,
+                      {
+                        width: progressAnimation.interpolate({
+                          inputRange: [0, 1],
+                          outputRange: ['0%', '100%'],
+                        }),
+                      }
+                    ]}
+                  />
+                </View>
+              );
+            }
+            
+            return (
+              <View key={index} style={styles.progressBackground}>
+                <View
+                  style={[
+                    styles.progressBar,
+                    { width: `${progress * 100}%` },
+                  ]}
+                />
+              </View>
+            );
+          })}
+        </View>
+      </View>
+
+      {/* Header */}
+      <View style={[styles.header, { paddingTop: insets.top + 50 }]}>
+        <TouchableOpacity
+          onPress={() => onUserPress?.(currentUser.id)}
+          style={styles.userInfo}
+        >
+          <Image
+            source={{ uri: currentUser.avatar }}
+            style={[styles.userAvatar, getProfileImageStyle(null, 32)]}
+            contentFit="cover"
+          />
+          <Text style={styles.username}>{currentUser.username}</Text>
+          <Text style={styles.timeAgo}>2h ago</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity onPress={() => {
+          if (currentUser) {
+            markStoryAsViewed(currentUser.id);
+          }
+          onClose();
+        }} style={styles.closeButton}>
+          <X size={24} color="white" />
+        </TouchableOpacity>
+      </View>
+
+      {/* Navigation Hints */}
+      {currentUserIndex > 0 && (
+        <TouchableOpacity style={styles.navHintLeft} onPress={goToPreviousUser}>
+          <ArrowLeft size={20} color="rgba(255, 255, 255, 0.6)" />
+        </TouchableOpacity>
+      )}
+
+      {currentUserIndex < users.length - 1 && (
+        <TouchableOpacity style={styles.navHintRight} onPress={goToNextUser}>
+          <ArrowRight size={20} color="rgba(255, 255, 255, 0.6)" />
+        </TouchableOpacity>
+      )}
+
+      {/* Comment Tab Bar - Floating UI Element */}
+      {showCommentTab && (
+        <View style={[styles.commentTabBar, { bottom: insets.bottom + 120 }]}>
+          <TouchableOpacity 
+            style={styles.commentTabButton}
+            onPress={toggleComments}
+          >
+            <MessageCircle size={18} color="white" />
+            <Text style={styles.commentTabText}>
+              {MOCK_COMMENTS.length} {MOCK_COMMENTS.length === 1 ? 'Comment' : 'Comments'}
+            </Text>
+          </TouchableOpacity>
+          
+          {/* Like count display */}
+          <View style={styles.likeCountTab}>
+            <UpvoteIcon active={isLiked} size={16} />
+            <Text style={styles.likeCountText}>{storyLikes}</Text>
+          </View>
+        </View>
+      )}
+
+      {/* Bottom Input Section - Instagram Style */}
+      <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
+        <View style={styles.inputContainer}>
+          {/* Emoji Button */}
+          <TouchableOpacity
+            style={styles.bottomEmojiButton}
+            onPress={() => setShowReactions(!showReactions)}
+          >
+            <Smile size={20} color="white" />
+          </TouchableOpacity>
+          
+          {/* Comment Button - toggles comment tab */}
+          <TouchableOpacity 
+            style={styles.bottomCommentButton} 
+            onPress={() => setShowCommentTab(!showCommentTab)}
+          >
+            <MessageCircle size={20} color="white" />
+          </TouchableOpacity>
+          
+          {/* Comment Input */}
+          <TextInput
+            style={styles.bottomCommentInput}
+            placeholder="Send message..."
+            placeholderTextColor="rgba(255, 255, 255, 0.6)"
+            value={commentText}
+            onChangeText={setCommentText}
+            multiline
+          />
+          
+          {/* Like Button */}
+          <TouchableOpacity style={styles.likeButton} onPress={handleLike}>
+            <UpvoteIcon active={isLiked} size={20} />
+          </TouchableOpacity>
+          
+          {/* Share Button */}
+          <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
+            <SaveIcon />
+          </TouchableOpacity>
+        </View>
+      </View>
+
+      {/* Emoji Reactions */}
+      {showReactions && (
+        <View style={styles.emojiReactions}>
+          <Text style={styles.reactionsHeader}>Send to</Text>
+          <View style={styles.emojiButtonsRow}>
+            {EMOJI_REACTIONS.map((emoji, index) => (
+              <TouchableOpacity
+                key={index}
+                style={styles.emojiButton}
+                onPress={() => handleEmojiReaction(emoji)}
+              >
+                <Text style={styles.emojiText}>{emoji}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        </View>
+      )}
+
+      {/* Enhanced Emoji Animations */}
+      <EmojiAnimations 
+        reactions={reactionBursts}
+        onReactionComplete={handleReactionComplete}
+      />
+
+      {/* Pause Indicator */}
+      {isPaused && (
+        <View style={styles.pauseIndicator}>
+          <View style={styles.pauseBar} />
+          <View style={styles.pauseBar} />
+        </View>
+      )}
+
+      {/* Comment Section */}
+      <Animated.View style={[
+        styles.commentSection, 
+        { transform: [{ translateY: commentSectionTranslateY }] }
+      ]}>
+        <View style={styles.commentSectionHeader}>
+          <View style={styles.commentSectionHandle} />
+          <Text style={styles.commentSectionTitle}>Comments</Text>
+        </View>
+        
+        <View style={styles.commentsList}>
+          {MOCK_COMMENTS.map((comment) => (
+            <View key={comment.id} style={styles.commentItem}>
+              <Image source={{ uri: comment.avatar }} style={[styles.commentAvatar, getProfileImageStyle(null, 24)]} />
+              <View style={styles.commentContent}>
+                <Text style={styles.commentUsername}>{comment.username}</Text>
+                <Text style={styles.commentText}>{comment.text}</Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        <View style={styles.commentInputContainer}>
+          <TouchableOpacity style={styles.emojiButton}>
+            <Smile size={20} color="rgba(255, 255, 255, 0.7)" />
+          </TouchableOpacity>
+          
+          <TextInput
+            style={styles.commentInput}
+            placeholder="Add a comment..."
+            placeholderTextColor="rgba(255, 255, 255, 0.5)"
+            value={commentText}
+            onChangeText={setCommentText}
+            multiline
+          />
+          
+          <TouchableOpacity 
+            style={[styles.sendButton, !commentText.trim() && styles.sendButtonDisabled]}
+            onPress={handleCommentSubmit}
+            disabled={!commentText.trim()}
+          >
+            <Send size={20} color={commentText.trim() ? "white" : "rgba(255, 255, 255, 0.3)"} />
+          </TouchableOpacity>
+        </View>
+      </Animated.View>
+
+      {/* Share Modal */}
+      {showShareModal && currentUser && (
+        <ShareActionSheet
+          visible={showShareModal}
+          onClose={() => setShowShareModal(false)}
+          payload={{
+            image: currentSegment?.mediaUri,
+            caption: currentSegment?.textOverlay,
+            url: `https://fashionapp.com/story/${currentUser.id}/${currentSegment?.id || ''}`,
+          }}
+          type="story"
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  centered: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 20,
+  },
+  errorText: {
+    color: 'white',
+    fontSize: 18,
+    fontWeight: '600',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  buttonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  container: {
+    flex: 1,
+    backgroundColor: '#000',
+  },
+  storyContainer: {
+    flex: 1,
+  },
+  media: {
+    width: '100%',
+    height: '100%',
+  },
+  textOverlayContainer: {
+    position: 'absolute',
+    top: '40%',
+    left: 20,
+    right: 20,
+    alignItems: 'center',
+  },
+  textOverlay: {
+    fontSize: 24,
+    fontWeight: '700',
+    color: 'white',
+    textAlign: 'center',
+    textShadowColor: 'rgba(0, 0, 0, 0.8)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
+    lineHeight: 32,
+  },
+  progressSection: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    paddingHorizontal: 8,
+    zIndex: 1000,
+  },
+  progressTrack: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  progressBackground: {
+    flex: 1,
+    height: PROGRESS_HEIGHT,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+    borderRadius: PROGRESS_HEIGHT / 2,
+    overflow: 'hidden',
+  },
+  progressBar: {
+    height: PROGRESS_HEIGHT,
+    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+    borderRadius: PROGRESS_HEIGHT / 2,
+  },
+  header: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingBottom: 16,
+  },
+  userInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  userAvatar: {
+    width: 32,
+    height: 32,
+    marginRight: 12,
+    borderWidth: 2,
+    borderColor: 'white',
+  },
+  username: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: 'white',
+    marginRight: 8,
+  },
+  timeAgo: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.8)',
+  },
+  closeButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navHintLeft: {
+    position: 'absolute',
+    left: 16,
+    top: '50%',
+    transform: [{ translateY: -20 }],
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  navHintRight: {
+    position: 'absolute',
+    right: 16,
+    top: '50%',
+    transform: [{ translateY: -20 }],
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiReactions: {
+    position: 'absolute',
+    bottom: 170,
+    right: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    borderRadius: 25,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: 'center',
+    gap: 8,
+  },
+  reactionsHeader: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  emojiButtonsRow: {
+    flexDirection: 'row',
+    gap: 4,
+  },
+  emojiButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  emojiText: {
+    fontSize: 24,
+  },
+  pauseIndicator: {
+    position: 'absolute',
+    top: '50%',
+    left: '50%',
+    transform: [{ translateX: -12 }, { translateY: -20 }],
+    flexDirection: 'row',
+    gap: 4,
+  },
+  pauseBar: {
+    width: 4,
+    height: 40,
+    backgroundColor: 'white',
+    borderRadius: 2,
+  },
+  commentSection: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    paddingBottom: 16,
+    maxHeight: height * 0.6,
+    zIndex: 10,
+  },
+  commentSectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  commentSectionHandle: {
+    width: 4,
+    height: 20,
+    backgroundColor: 'white',
+    borderRadius: 1,
+    marginRight: 8,
+  },
+  commentSectionTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: 'white',
+  },
+  commentsList: {
+    flex: 1,
+    marginBottom: 12,
+  },
+  commentItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  commentAvatar: {
+    width: 24,
+    height: 24,
+    marginRight: 10,
+  },
+  commentContent: {
+    flex: 1,
+  },
+  commentUsername: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: 'white',
+    marginBottom: 2,
+  },
+  commentText: {
+    fontSize: 14,
+    color: 'rgba(255, 255, 255, 0.8)',
+  },
+  commentInputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  commentInput: {
+    flex: 1,
+    fontSize: 14,
+    color: 'white',
+    paddingVertical: 0,
+    paddingHorizontal: 5,
+    marginLeft: 10,
+  },
+  sendButton: {
+    padding: 8,
+  },
+  sendButtonDisabled: {
+    opacity: 0.5,
+  },
+  bottomInputSection: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    zIndex: 10,
+  },
+  inputContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  bottomEmojiButton: {
+    padding: 8,
+  },
+  bottomCommentButton: {
+    padding: 8,
+  },
+  likeButton: {
+    padding: 8,
+  },
+  shareButton: {
+    padding: 8,
+  },
+  bottomCommentInput: {
+    flex: 1,
+    color: 'white',
+    fontSize: 16,
+    marginHorizontal: 10,
+    maxHeight: 80,
+  },
+  commentTabBar: {
+    position: 'absolute',
+    left: 20,
+    right: 20,
+    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    borderRadius: 25,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    zIndex: 15,
+  },
+  commentTabButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  commentTabText: {
+    color: 'white',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  likeCountTab: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 16,
+  },
+  likeCountText: {
+    color: 'white',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+});

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { View, StyleSheet } from 'react-native';
-import StoryViewer from '../../../components/ui/StoryViewer';
+import StoryViewerAndroid from '../../../components/ui/StoryViewerAndroid';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { getAllStoryCreators } from '../../../constants/mockStoryData';
 
@@ -76,7 +76,7 @@ export default function SpecificStoryScreen() {
 
   return (
     <View style={styles.container}>
-      <StoryViewer
+      <StoryViewerAndroid
         users={transformedUsers}
         initialUserIndex={initialUserIndex}
         initialSegmentIndex={Math.max(0, segmentIndex)} // Ensure non-negative

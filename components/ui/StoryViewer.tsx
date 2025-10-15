@@ -145,27 +145,48 @@ export default function StoryViewer({
     }
   };
 
-  // Initialize progress animations
-  const progressAnimations = useRef<Reanimated.SharedValue<number>[]>([]);
+  // Initialize progress animations at component level
+  const maxSegments = 10; // Reasonable maximum for performance
   
-  useEffect(() => {
-    if (currentUser) {
-      // Initialize progress animations for each segment
-      const newAnimations = currentUser.segments.map(() => useSharedValue(0));
-      progressAnimations.current = newAnimations;
-    }
-  }, [currentUser]);
+  // Create shared values at component level (not in array creation to avoid any issues)
+  const progress0 = useSharedValue(0);
+  const progress1 = useSharedValue(0);
+  const progress2 = useSharedValue(0);
+  const progress3 = useSharedValue(0);
+  const progress4 = useSharedValue(0);
+  const progress5 = useSharedValue(0);
+  const progress6 = useSharedValue(0);
+  const progress7 = useSharedValue(0);
+  const progress8 = useSharedValue(0);
+  const progress9 = useSharedValue(0);
+  
+  const progressAnimations = useRef<Reanimated.SharedValue<number>[]>([
+    progress0, progress1, progress2, progress3, progress4,
+    progress5, progress6, progress7, progress8, progress9
+  ]);
 
-  // Create animated styles for progress bars
+  // Create animated styles at component level
+  const progressStyle0 = useAnimatedStyle(() => ({ width: `${(progress0.value || 0) * 100}%` }));
+  const progressStyle1 = useAnimatedStyle(() => ({ width: `${(progress1.value || 0) * 100}%` }));
+  const progressStyle2 = useAnimatedStyle(() => ({ width: `${(progress2.value || 0) * 100}%` }));
+  const progressStyle3 = useAnimatedStyle(() => ({ width: `${(progress3.value || 0) * 100}%` }));
+  const progressStyle4 = useAnimatedStyle(() => ({ width: `${(progress4.value || 0) * 100}%` }));
+  const progressStyle5 = useAnimatedStyle(() => ({ width: `${(progress5.value || 0) * 100}%` }));
+  const progressStyle6 = useAnimatedStyle(() => ({ width: `${(progress6.value || 0) * 100}%` }));
+  const progressStyle7 = useAnimatedStyle(() => ({ width: `${(progress7.value || 0) * 100}%` }));
+  const progressStyle8 = useAnimatedStyle(() => ({ width: `${(progress8.value || 0) * 100}%` }));
+  const progressStyle9 = useAnimatedStyle(() => ({ width: `${(progress9.value || 0) * 100}%` }));
+  
+  const allProgressStyles = [
+    progressStyle0, progressStyle1, progressStyle2, progressStyle3, progressStyle4,
+    progressStyle5, progressStyle6, progressStyle7, progressStyle8, progressStyle9
+  ];
+
+  // Get the progress styles for current user segments
   const progressStyles = useMemo(() => {
-    if (!progressAnimations.current.length) return [];
-    
-    return progressAnimations.current.map((progressValue) => 
-      useAnimatedStyle(() => ({
-        width: `${(progressValue?.value || 0) * 100}%`,
-      }))
-    );
-  }, [progressAnimations.current.length]);
+    if (!currentUser?.segments) return [];
+    return allProgressStyles.slice(0, currentUser.segments.length);
+  }, [currentUser?.segments?.length]);
 
   // Auto-play logic
   useEffect(() => {

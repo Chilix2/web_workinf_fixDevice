@@ -7,7 +7,7 @@ import React from 'react';
 import { render, measurePerformance } from '@testing-library/react-native';
 import { FlatList } from 'react-native';
 import { PostCard } from '../../components/ui/PostCard';
-import { StoryViewer } from '../../components/ui/StoryViewer';
+import StoryViewerAndroid from '../../components/ui/StoryViewerAndroid';
 import { HomePage } from '../../components/pages/HomePage';
 
 // Performance utilities
@@ -236,7 +236,7 @@ describe('Performance Tests', () => {
   // 4. ANIMATION PERFORMANCE
   describe('Animation Performance', () => {
     it('should maintain smooth animations at 60 FPS', async () => {
-      const { getByTestId } = render(<StoryViewer stories={[]} />);
+      const { getByTestId } = render(<StoryViewerAndroid users={[]} initialUserIndex={0} initialSegmentIndex={0} onClose={() => {}} />);
       
       let frameCount = 0;
       const frameTimestamps: number[] = [];

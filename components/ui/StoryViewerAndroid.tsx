@@ -23,6 +23,7 @@ import { markStoryAsViewed } from '../../utils/storyStateManager';
 import { EmojiReaction } from '../../types/story';
 import EmojiAnimations from './EmojiAnimations';
 import ShareActionSheet from './ShareActionSheet';
+import StoryCommentSection from './StoryCommentSection';
 import { getProfileImageStyle } from '../../utils/profileImageUtils';
 
 const { width, height } = Dimensions.get('window');
@@ -313,27 +314,22 @@ export default function StoryViewerAndroid({
     setShowShareModal(true);
   };
 
-  const handleCommentSubmit = () => {
-    if (commentText.trim()) {
-      setCommentText('');
-      Alert.alert('Comment posted!', 'Your comment has been added to the story.');
-    }
-  };
 
   const toggleComments = () => {
     setShowCommentTab(!showCommentTab);
     setShowComments(!showComments);
-    if (!showComments) {
-      Animated.spring(commentSectionTranslateY, {
-        toValue: height * 0.4,
-        useNativeDriver: true,
-      }).start();
-    } else {
-      Animated.spring(commentSectionTranslateY, {
-        toValue: height,
-        useNativeDriver: true,
-      }).start();
-    }
+  };
+
+  const handleCommentSubmit = (comment: string, isGif?: boolean, gifUrl?: string) => {
+    console.log('📝 Story comment submitted:', { comment, isGif, gifUrl, storyId: currentSegment?.id });
+    // Here you would integrate with your API to save the comment
+    // and send notifications to the story creator
+  };
+
+  const handleStoryUpvote = (storyId: string) => {
+    handleLike();
+    console.log('👍 Story upvoted:', storyId);
+    // Here you would integrate with your API to save the upvote
   };
 
   const renderMedia = () => {
@@ -525,10 +521,10 @@ export default function StoryViewerAndroid({
         </View>
       )}
 
-      {/* Bottom Input Section - Instagram Style */}
+      {/* Bottom Input Section - Simplified for Stories */}
       <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
         <View style={styles.inputContainer}>
-          {/* Emoji Button */}
+          {/* Quick Emoji Reactions Button */}
           <TouchableOpacity
             style={styles.bottomEmojiButton}
             onPress={() => setShowReactions(!showReactions)}
@@ -536,25 +532,15 @@ export default function StoryViewerAndroid({
             <Smile size={20} color="white" />
           </TouchableOpacity>
           
-          {/* Comment Button - toggles comment tab */}
+          {/* Comment Button - opens full comment section */}
           <TouchableOpacity 
             style={styles.bottomCommentButton} 
-            onPress={() => setShowCommentTab(!showCommentTab)}
+            onPress={toggleComments}
           >
             <MessageCircle size={20} color="white" />
           </TouchableOpacity>
           
-          {/* Comment Input */}
-          <TextInput
-            style={styles.bottomCommentInput}
-            placeholder="Send message..."
-            placeholderTextColor="rgba(255, 255, 255, 0.6)"
-            value={commentText}
-            onChangeText={setCommentText}
-            multiline
-          />
-          
-          {/* Like Button */}
+          {/* Quick Like Button */}
           <TouchableOpacity style={styles.likeButton} onPress={handleLike}>
             <UpvoteIcon active={isLiked} size={20} />
           </TouchableOpacity>
@@ -598,63 +584,46 @@ export default function StoryViewerAndroid({
         </View>
       )}
 
-      {/* Comment Section */}
-      <Animated.View style={[
-        styles.commentSection, 
-        { transform: [{ translateY: commentSectionTranslateY }] }
-      ]}>
-        <View style={styles.commentSectionHeader}>
-          <View style={styles.commentSectionHandle} />
-          <Text style={styles.commentSectionTitle}>Comments</Text>
-        </View>
-        
-        <View style={styles.commentsList}>
-          {MOCK_COMMENTS.map((comment) => (
-            <View key={comment.id} style={styles.commentItem}>
-              <Image source={{ uri: comment.avatar }} style={[styles.commentAvatar, getProfileImageStyle(null, 24)]} />
-              <View style={styles.commentContent}>
-                <Text style={styles.commentUsername}>{comment.username}</Text>
-                <Text style={styles.commentText}>{comment.text}</Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        <View style={styles.commentInputContainer}>
-          <TouchableOpacity style={styles.emojiButton}>
-            <Smile size={20} color="rgba(255, 255, 255, 0.7)" />
-          </TouchableOpacity>
-          
-          <TextInput
-            style={styles.commentInput}
-            placeholder="Add a comment..."
-            placeholderTextColor="rgba(255, 255, 255, 0.5)"
-            value={commentText}
-            onChangeText={setCommentText}
-            multiline
-          />
-          
-          <TouchableOpacity 
-            style={[styles.sendButton, !commentText.trim() && styles.sendButtonDisabled]}
-            onPress={handleCommentSubmit}
-            disabled={!commentText.trim()}
-          >
-            <Send size={20} color={commentText.trim() ? "white" : "rgba(255, 255, 255, 0.3)"} />
-          </TouchableOpacity>
-        </View>
-      </Animated.View>
+      {/* Enhanced Story Comment Section */}
+      <StoryCommentSection
+        visible={showComments}
+        onClose={toggleComments}
+        storyId={currentSegment?.id || ''}
+        storyCreator={{
+          id: currentUser?.id || '',
+          username: currentUser?.username || '',
+          avatar: currentUser?.avatar || '',
+        }}
+        onUserPress={onUserPress}
+        onCommentSubmit={handleCommentSubmit}
+        onUpvote={handleStoryUpvote}
+        isLiked={isLiked}
+        likeCount={storyLikes}
+      />
 
       {/* Share Modal */}
-      {showShareModal && currentUser && (
+      {showShareModal && currentUser && currentSegment && (
         <ShareActionSheet
-          visible={showShareModal}
+          isVisible={showShareModal}
           onClose={() => setShowShareModal(false)}
-          payload={{
-            image: currentSegment?.mediaUri,
-            caption: currentSegment?.textOverlay,
-            url: `https://fashionapp.com/story/${currentUser.id}/${currentSegment?.id || ''}`,
+          post={{
+            id: currentSegment.id,
+            userId: currentUser.id,
+            username: currentUser.username,
+            avatar: currentUser.avatar,
+            imageUrl: currentSegment.mediaUri,
+            caption: currentSegment.textOverlay || '',
+            upvotes: storyLikes,
+            downvotes: 0,
+            commentCount: 0,
+            shares: 0,
+            createdAt: new Date().toISOString(),
+            isMustHave: false,
+            isStory: true,
+            isLiked: isLiked,
+            isDisliked: false,
+            tags: [],
           }}
-          type="story"
         />
       )}
     </View>
@@ -844,86 +813,6 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     borderRadius: 2,
   },
-  commentSection: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    paddingBottom: 16,
-    maxHeight: height * 0.6,
-    zIndex: 10,
-  },
-  commentSectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 12,
-  },
-  commentSectionHandle: {
-    width: 4,
-    height: 20,
-    backgroundColor: 'white',
-    borderRadius: 1,
-    marginRight: 8,
-  },
-  commentSectionTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: 'white',
-  },
-  commentsList: {
-    flex: 1,
-    marginBottom: 12,
-  },
-  commentItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  commentAvatar: {
-    width: 24,
-    height: 24,
-    marginRight: 10,
-  },
-  commentContent: {
-    flex: 1,
-  },
-  commentUsername: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: 'white',
-    marginBottom: 2,
-  },
-  commentText: {
-    fontSize: 14,
-    color: 'rgba(255, 255, 255, 0.8)',
-  },
-  commentInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
-  commentInput: {
-    flex: 1,
-    fontSize: 14,
-    color: 'white',
-    paddingVertical: 0,
-    paddingHorizontal: 5,
-    marginLeft: 10,
-  },
-  sendButton: {
-    padding: 8,
-  },
-  sendButtonDisabled: {
-    opacity: 0.5,
-  },
   bottomInputSection: {
     position: 'absolute',
     bottom: 0,
@@ -942,11 +831,12 @@ const styles = StyleSheet.create({
   inputContainer: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-around',
     flex: 1,
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 20,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
+    borderRadius: 25,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
   bottomEmojiButton: {
     padding: 8,
@@ -959,13 +849,6 @@ const styles = StyleSheet.create({
   },
   shareButton: {
     padding: 8,
-  },
-  bottomCommentInput: {
-    flex: 1,
-    color: 'white',
-    fontSize: 16,
-    marginHorizontal: 10,
-    maxHeight: 80,
   },
   commentTabBar: {
     position: 'absolute',

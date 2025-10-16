@@ -766,7 +766,7 @@ export default function StoryViewerOld({
           post={{
             id: currentSegment?.id || '',
             imageUrl: currentSegment?.mediaUri || '',
-            caption: currentSegment?.textOverlay,
+            caption: currentSegment?.textOverlay || '',
             userId: currentUser.id,
             username: currentUser.username,
             userAvatar: currentUser.avatar,

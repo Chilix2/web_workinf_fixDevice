@@ -9,7 +9,8 @@ import {
   TextInput,
   Alert,
   Animated,
-  PanResponder
+  PanResponder,
+  ScrollView
 } from 'react-native';
 import { X, Heart, Smile, ArrowLeft, ArrowRight, Send, MessageCircle } from 'lucide-react-native';
 import { SaveIcon, UpvoteIcon } from './ActionIcons';

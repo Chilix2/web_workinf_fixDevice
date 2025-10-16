@@ -54,8 +54,17 @@ interface StoryViewerAndroidProps {
   onUserPress?: (userId: string) => void;
 }
 
-// Enhanced emoji reactions for Instagram-style experience
-const EMOJI_REACTIONS = ['❤️', '😍', '🔥', '👏', '😂', '😮', '💯', '🙌'];
+// Enhanced emoji reactions for Instagram-style experience - expanded categories
+const EMOJI_REACTIONS = [
+  // Hearts & expressions
+  '❤️', '💕', '😍', '🥰', '😘', '🤩', '😊', '😁',
+  // Fire & energy  
+  '🔥', '💯', '⚡', '✨', '💫', '🌟', '⭐', '💥',
+  // Hands & gestures
+  '👏', '🙌', '👍', '👌', '🤝', '💪', '🤟', '✌️',
+  // Fashion themed
+  '👗', '👠', '💄', '💅', '👑', '💎', '🎀', '👜'
+];
 
 // Mock comments for the story
 const MOCK_COMMENTS = [
@@ -95,6 +104,7 @@ export default function StoryViewerAndroid({
   const [isLiked, setIsLiked] = useState(false);
   const [storyLikes, setStoryLikes] = useState(0);
   const [showCommentTab, setShowCommentTab] = useState(false);
+  const [inputHeight, setInputHeight] = useState(40);
 
   // Android-compatible animations using React Native's Animated API
   const progressAnimation = useRef(new Animated.Value(0)).current;
@@ -332,6 +342,14 @@ export default function StoryViewerAndroid({
     // Here you would integrate with your API to save the upvote
   };
 
+  // Handle text input content size change for expansion
+  const handleContentSizeChange = (event: any) => {
+    const minHeight = 40;
+    const maxHeight = 120;
+    const newHeight = Math.min(maxHeight, Math.max(minHeight, event.nativeEvent.contentSize.height + 20));
+    setInputHeight(newHeight);
+  };
+
   const renderMedia = () => {
     if (!currentSegment) return null;
 
@@ -521,35 +539,71 @@ export default function StoryViewerAndroid({
         </View>
       )}
 
-      {/* Bottom Input Section - Simplified for Stories */}
+      {/* Bottom Input Section - Comment Section Style */}
       <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
-        <View style={styles.inputContainer}>
-          {/* Quick Emoji Reactions Button */}
+        {/* Quick Reactions Row - Swipeable */}
+        <View style={styles.reactionsContainer}>
+          <ScrollView 
+            horizontal 
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.reactionsScrollContent}
+          >
+            {EMOJI_REACTIONS.map((emoji, index) => (
+              <TouchableOpacity
+                key={index}
+                onPress={() => handleEmojiReaction(emoji)}
+                style={styles.reactionButton}
+              >
+                <Text style={styles.reactionEmoji}>{emoji}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+
+        {/* Input Container with Purple Background */}
+        <Animated.View style={[styles.inputContainer, { minHeight: inputHeight + 16 }]}>
+          {/* Emoji Button */}
           <TouchableOpacity
-            style={styles.bottomEmojiButton}
+            style={styles.inputIconButton}
             onPress={() => setShowReactions(!showReactions)}
           >
-            <Smile size={20} color="white" />
+            <Smile size={20} color="#FFFFFF80" />
           </TouchableOpacity>
-          
-          {/* Comment Button - opens full comment section */}
-          <TouchableOpacity 
-            style={styles.bottomCommentButton} 
-            onPress={toggleComments}
-          >
-            <MessageCircle size={20} color="white" />
-          </TouchableOpacity>
-          
-          {/* Quick Like Button */}
-          <TouchableOpacity style={styles.likeButton} onPress={handleLike}>
+
+          {/* Expandable Text Input */}
+          <TextInput
+            value={commentText}
+            onChangeText={setCommentText}
+            placeholder="Add a comment..."
+            placeholderTextColor="#FFFFFF80"
+            style={[styles.textInput, { height: inputHeight }]}
+            multiline={true}
+            onContentSizeChange={handleContentSizeChange}
+            scrollEnabled={inputHeight >= 120}
+            textAlignVertical="top"
+          />
+
+          {/* Custom Upvote Icon */}
+          <TouchableOpacity onPress={handleLike} style={styles.inputIconButton}>
             <UpvoteIcon active={isLiked} size={20} />
           </TouchableOpacity>
-          
-          {/* Share Button */}
-          <TouchableOpacity style={styles.shareButton} onPress={handleShare}>
-            <SaveIcon />
+
+          {/* GIF Icon with Text */}
+          <TouchableOpacity
+            onPress={() => console.log('GIF picker')}
+            style={styles.gifIconButton}
+          >
+            <Text style={styles.gifText}>GIF</Text>
           </TouchableOpacity>
-        </View>
+
+          {/* Send/Comment Button */}
+          <TouchableOpacity
+            onPress={toggleComments}
+            style={styles.sendButton}
+          >
+            <MessageCircle size={18} color="#FFFFFF" />
+          </TouchableOpacity>
+        </Animated.View>
       </View>
 
       {/* Emoji Reactions */}
@@ -818,37 +872,72 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+    backgroundColor: 'rgba(139, 92, 246, 0.15)', // Purple background like comment section
     paddingHorizontal: 16,
-    paddingVertical: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    paddingVertical: 12,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
     zIndex: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255, 255, 255, 0.1)',
+  },
+  reactionsContainer: {
+    paddingVertical: 10,
+    paddingHorizontal: 4,
+  },
+  reactionsScrollContent: {
+    paddingHorizontal: 8,
+  },
+  reactionButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginHorizontal: 3,
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+  },
+  reactionEmoji: {
+    fontSize: 18,
   },
   inputContainer: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-around',
-    flex: 1,
+    alignItems: 'flex-end',
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
-    borderRadius: 25,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    borderRadius: 20,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginTop: 4,
   },
-  bottomEmojiButton: {
+  inputIconButton: {
     padding: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  bottomCommentButton: {
-    padding: 8,
+  textInput: {
+    flex: 1,
+    fontSize: 16,
+    color: '#FFFFFF',
+    marginHorizontal: 8,
+    paddingVertical: 8,
+    textAlignVertical: 'top',
+    minHeight: 40,
   },
-  likeButton: {
+  gifIconButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
     padding: 8,
+    gap: 4,
   },
-  shareButton: {
+  gifText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FFFFFF80',
+  },
+  sendButton: {
     padding: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   commentTabBar: {
     position: 'absolute',

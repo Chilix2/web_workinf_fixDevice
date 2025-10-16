@@ -8,7 +8,7 @@ import StoryRing from './StoryRing';
 
 // Sort users by DC points (descending) - only show users, not designers
 const rankedUsers = [...users]
-  .filter(user => !user.isDesigner) // Only show users, not designers
+  .filter(user => !user.isDesigner && !user.isCurrentUser) // Only show users, not designers or current user
   .sort((a, b) => b.dcPoints - a.dcPoints)
   .slice(0, 5)
   .map((user, index) => {
@@ -59,6 +59,9 @@ const RankingBoard: React.FC<RankingBoardProps> = ({ onUserPress }) => {
           {index + 1}
         </Text>
       </View>
+      
+      {/* Golden separator line */}
+      <View style={styles.separatorLine} />
       
       <StoryRing
         user={item}
@@ -166,10 +169,19 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: 14,
-    backgroundColor: '#E5E7EB',
+    backgroundColor: '#FFFFFF',
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: 10,
+    borderWidth: 1,
+    borderColor: '#E5E7EB',
+  },
+  separatorLine: {
+    width: 40,
+    height: 1,
+    backgroundColor: '#DA972E',
+    marginHorizontal: 8,
+    alignSelf: 'center',
   },
   rankNumber: {
     fontWeight: '700',

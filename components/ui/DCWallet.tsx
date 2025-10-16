@@ -46,7 +46,7 @@ export function DCWallet({ userId, balance, showAddButton = false, style = {} }:
         activeOpacity={0.8}
       >
         <View style={styles.dcContainer}>
-          <Trophy size={16} color={activeTheme.colors.primary} fill={activeTheme.colors.primary} />
+          <Trophy size={16} color="#DA972E" fill="#DA972E" />
           <Text style={styles.balance}>{formatSocialNumber(balance)}</Text>
         </View>
       </TouchableOpacity>

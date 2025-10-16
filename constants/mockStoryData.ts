@@ -16,8 +16,8 @@ const generateStoryContent = (style: string, isDesigner: boolean) => {
   const storyTypes = ['image', 'video'] as const;
   const stories = [];
   
-  // Each user gets 2-4 stories
-  const storyCount = Math.floor(Math.random() * 3) + 2;
+  // Each user gets max 2 stories
+  const storyCount = Math.floor(Math.random() * 2) + 1; // 1-2 stories per creator
   
   for (let i = 0; i < storyCount; i++) {
     const type = storyTypes[Math.floor(Math.random() * storyTypes.length)];
@@ -77,9 +77,21 @@ const generateStoryContent = (style: string, isDesigner: boolean) => {
       'https://images.unsplash.com/photo-1608248543803-ba4f8c70ae0b?w=800&auto=format&fit=crop',
     ];
 
-    // Shuffle array to ensure randomness and use different image for each story
+    // Short fashion/lifestyle videos for testing video functionality
+    const fashionVideos = [
+      'https://videos.pexels.com/video-files/3571264/3571264-uhd_2560_1440_30fps.mp4', // Fashion model walking
+      'https://videos.pexels.com/video-files/4890259/4890259-uhd_2560_1440_25fps.mp4', // Clothing showcase
+      'https://videos.pexels.com/video-files/4623380/4623380-uhd_2560_1440_25fps.mp4', // Style presentation
+    ];
+
+    // Shuffle arrays to ensure randomness
     const shuffledImages = [...allFashionImages].sort(() => Math.random() - 0.5);
-    const uri = shuffledImages[i % shuffledImages.length];
+    const shuffledVideos = [...fashionVideos].sort(() => Math.random() - 0.5);
+    
+    // Select media based on type
+    const uri = type === 'video' 
+      ? shuffledVideos[i % shuffledVideos.length]
+      : shuffledImages[i % shuffledImages.length];
     
     stories.push({
       id: storyId,
@@ -111,9 +123,9 @@ const getFixedUserProfiles = (): StoryCreator[] => {
       stories: [
         {
           id: 'story_emma_1',
-          type: 'image',
-          uri: 'https://images.pexels.com/photos/7679720/pexels-photo-7679720.jpeg',
-          durationMs: 5000,
+          type: 'video',
+          uri: 'https://videos.pexels.com/video-files/3571264/3571264-uhd_2560_1440_30fps.mp4',
+          durationMs: 15000,
           seen: false,
           createdAt: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
           thumbnailUri: 'https://images.pexels.com/photos/7679720/pexels-photo-7679720.jpeg',
@@ -142,9 +154,9 @@ const getFixedUserProfiles = (): StoryCreator[] => {
       stories: [
         {
           id: 'story_maven_1',
-          type: 'image',
-          uri: 'https://images.pexels.com/photos/2850487/pexels-photo-2850487.jpeg',
-          durationMs: 5000,
+          type: 'video',
+          uri: 'https://videos.pexels.com/video-files/4890259/4890259-uhd_2560_1440_25fps.mp4',
+          durationMs: 15000,
           seen: false,
           createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),
           thumbnailUri: 'https://images.pexels.com/photos/2850487/pexels-photo-2850487.jpeg',
@@ -163,9 +175,9 @@ const getFixedUserProfiles = (): StoryCreator[] => {
       stories: [
         {
           id: 'story_alex_1',
-          type: 'image',
-          uri: 'https://images.pexels.com/photos/3755706/pexels-photo-3755706.jpeg',
-          durationMs: 5000,
+          type: 'video',
+          uri: 'https://videos.pexels.com/video-files/4623380/4623380-uhd_2560_1440_25fps.mp4',
+          durationMs: 15000,
           seen: false,
           createdAt: new Date(Date.now() - 4 * 60 * 60 * 1000).toISOString(),
           thumbnailUri: 'https://images.pexels.com/photos/3755706/pexels-photo-3755706.jpeg',

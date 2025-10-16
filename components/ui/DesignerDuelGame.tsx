@@ -320,12 +320,26 @@ export default function DesignerDuelGame({ onClose, onComplete, mode = 'free' }:
           </View>
 
           <View style={styles.buttonContainer}>
-            <TouchableOpacity style={styles.playButton} onPress={startGame}>
-              <Play size={24} color="white" />
-              <Text style={styles.playButtonText}>
-                {boostActive ? 'Play with 5x Boost' : 'Play for Free'}
-              </Text>
-            </TouchableOpacity>
+            {/* Play Icon and Text */}
+            <View style={styles.playIconContainer}>
+              <Play size={32} color="#DA972E" />
+              <Text style={styles.playText}>PLAY</Text>
+            </View>
+            
+            {/* Split Button Layout */}
+            <View style={styles.splitButtonContainer}>
+              <TouchableOpacity style={styles.playForFreeButton} onPress={startGame}>
+                <Text style={styles.playForFreeText}>
+                  Play for Free
+                </Text>
+              </TouchableOpacity>
+              
+              <TouchableOpacity style={styles.boostButton} onPress={startGame}>
+                <Text style={styles.boostButtonText}>
+                  {boostActive ? '5x Boost' : 'Premium'}
+                </Text>
+              </TouchableOpacity>
+            </View>
             
             {boostActive && (
               <View style={styles.boostInfo}>
@@ -563,23 +577,56 @@ const styles = StyleSheet.create({
   buttonContainer: {
     width: '100%',
     gap: 16,
+    alignItems: 'center',
   },
-  playButton: {
+  playIconContainer: {
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 8,
+  },
+  playText: {
+    fontSize: 20,
+    fontWeight: '900',
+    color: '#DA972E',
+    textTransform: 'uppercase',
+    letterSpacing: 2,
+  },
+  splitButtonContainer: {
     flexDirection: 'row',
+    width: '100%',
+    gap: 8,
+  },
+  playForFreeButton: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: 'rgba(255, 255, 255, 0.2)',
     paddingVertical: 16,
-    paddingHorizontal: 32,
+    paddingHorizontal: 16,
     borderRadius: 12,
     borderWidth: 2,
     borderColor: 'rgba(255, 255, 255, 0.3)',
-    gap: 12,
   },
-  playButtonText: {
-    fontSize: 18,
+  playForFreeText: {
+    fontSize: 16,
     fontWeight: '600',
-    color: 'white',
+    color: '#DA972E',
+  },
+  boostButton: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(255, 215, 0, 0.2)',
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    borderWidth: 2,
+    borderColor: 'rgba(255, 215, 0, 0.5)',
+  },
+  boostButtonText: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: '#FFD700',
   },
   premiumButton: {
     flexDirection: 'row',

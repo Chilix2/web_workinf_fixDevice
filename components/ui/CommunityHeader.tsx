@@ -48,7 +48,7 @@ export default function CommunityHeader({ activeTab, onTabPress, onBasketPress, 
           <View style={styles.rightIcons}>
             {/* DC Balance */}
             <TouchableOpacity style={[styles.dcBalance, themeStyles.dcBalance]}>
-              <Trophy size={16} color={activeTheme.colors.primary} />
+              <Trophy size={16} color="#DA972E" />
               <Text style={[styles.dcAmount, themeStyles.dcAmount]}>1,250</Text>
             </TouchableOpacity>
             
@@ -104,13 +104,14 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
   },
   header: {
-    padding: 15,
+    paddingHorizontal: 15,
+    paddingVertical: 8,
   },
   topRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 15,
+    marginBottom: 12,
   },
   title: {
     fontSize: 28,

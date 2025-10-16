@@ -143,7 +143,7 @@ export default function CommunityPage() {
                     />
                   </View>
                   <View style={styles.heroText}>
-                    <Trophy size={32} color="white" />
+                    <Trophy size={32} color="#DA972E" />
                     <Text style={styles.heroTitle}>Designers Duel</Text>
                     <Text style={styles.heroSubtitle}>Test your fashion knowledge and earn DC points</Text>
                   </View>
@@ -238,7 +238,7 @@ export default function CommunityPage() {
             </View>
             
             <View style={styles.instructionsCard}>
-              <Trophy size={48} color="#6B3ACF" />
+              <Trophy size={48} color="#DA972E" />
               <Text style={styles.instructionsTitle}>How to Play</Text>
               
               <View style={styles.instructionsSteps}>

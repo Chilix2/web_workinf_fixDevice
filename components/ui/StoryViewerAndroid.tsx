@@ -10,9 +10,11 @@ import {
   Alert,
   Animated,
   PanResponder,
-  ScrollView
+  ScrollView,
+  KeyboardAvoidingView,
+  Platform
 } from 'react-native';
-import { X, Heart, Smile, ArrowLeft, ArrowRight, Send, MessageCircle } from 'lucide-react-native';
+import { X, Heart, Smile, ArrowLeft, ArrowRight, Send, MessageCircle, Image as GifIcon, Play, Pause, Volume2, VolumeX } from 'lucide-react-native';
 import { SaveIcon, UpvoteIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
@@ -25,6 +27,7 @@ import { EmojiReaction } from '../../types/story';
 import EmojiAnimations from './EmojiAnimations';
 import ShareActionSheet from './ShareActionSheet';
 import StoryCommentBottomSheet from './StoryCommentBottomSheet';
+import GifPicker from './GifPicker';
 import { getProfileImageStyle } from '../../utils/profileImageUtils';
 
 const { width, height } = Dimensions.get('window');
@@ -106,6 +109,8 @@ export default function StoryViewerAndroid({
   const [storyLikes, setStoryLikes] = useState(0);
   const [showCommentTab, setShowCommentTab] = useState(false);
   const [inputHeight, setInputHeight] = useState(40);
+  const [showGifPicker, setShowGifPicker] = useState(false);
+  const [isMuted, setIsMuted] = useState(false);
 
   // Android-compatible animations using React Native's Animated API
   const progressAnimation = useRef(new Animated.Value(0)).current;
@@ -351,6 +356,25 @@ export default function StoryViewerAndroid({
     setInputHeight(newHeight);
   };
 
+  const handleGifSelect = (gifUrl: string) => {
+    console.log('📸 GIF selected:', gifUrl);
+    // Here you would integrate with your API to send the GIF as a story reaction
+    setShowGifPicker(false);
+  };
+
+  const handlePlayPause = () => {
+    setIsPaused(!isPaused);
+    console.log(`Story ${isPaused ? 'resumed' : 'paused'}`);
+  };
+
+  const handleMuteToggle = () => {
+    setIsMuted(!isMuted);
+    if (videoRef.current) {
+      videoRef.current.setIsMutedAsync(!isMuted);
+    }
+    console.log(`Story ${isMuted ? 'unmuted' : 'muted'}`);
+  };
+
   const renderMedia = () => {
     if (!currentSegment) return null;
 
@@ -362,7 +386,7 @@ export default function StoryViewerAndroid({
           style={styles.media}
           shouldPlay={!isPaused}
           isLooping={false}
-          isMuted={false}
+          isMuted={isMuted}
           resizeMode={ResizeMode.COVER}
           useNativeControls={false}
         />
@@ -482,28 +506,44 @@ export default function StoryViewerAndroid({
       </View>
 
       {/* Header */}
-      <View style={[styles.header, { paddingTop: insets.top + 50 }]}>
+      <View style={[styles.header, { paddingTop: insets.top + 30 }]}>
         <TouchableOpacity
           onPress={() => onUserPress?.(currentUser.id)}
           style={styles.userInfo}
         >
           <Image
             source={{ uri: currentUser.avatar }}
-            style={[styles.userAvatar, getProfileImageStyle(null, 32)]}
+            style={[styles.userAvatar, getProfileImageStyle(currentUser, 32)]}
             contentFit="cover"
+            placeholder="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face"
           />
           <Text style={styles.username}>{currentUser.username}</Text>
           <Text style={styles.timeAgo}>2h ago</Text>
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={() => {
-          if (currentUser) {
-            markStoryAsViewed(currentUser.id);
-          }
-          onClose();
-        }} style={styles.closeButton}>
-          <X size={24} color="white" />
-        </TouchableOpacity>
+        <View style={styles.headerControls}>
+          {/* Mute/Unmute Button */}
+          {currentSegment?.mediaType === 'video' && (
+            <TouchableOpacity onPress={handleMuteToggle} style={styles.controlButton}>
+              {isMuted ? <VolumeX size={20} color="white" /> : <Volume2 size={20} color="white" />}
+            </TouchableOpacity>
+          )}
+          
+          {/* Pause/Play Button */}
+          <TouchableOpacity onPress={handlePlayPause} style={styles.controlButton}>
+            {isPaused ? <Play size={20} color="white" /> : <Pause size={20} color="white" />}
+          </TouchableOpacity>
+          
+          {/* Close Button */}
+          <TouchableOpacity onPress={() => {
+            if (currentUser) {
+              markStoryAsViewed(currentUser.id);
+            }
+            onClose();
+          }} style={styles.closeButton}>
+            <X size={24} color="white" />
+          </TouchableOpacity>
+        </View>
       </View>
 
       {/* Navigation Hints */}
@@ -540,72 +580,77 @@ export default function StoryViewerAndroid({
         </View>
       )}
 
-      {/* Bottom Input Section - Comment Section Style */}
-      <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
-        {/* Quick Reactions Row - Swipeable */}
-        <View style={styles.reactionsContainer}>
-          <ScrollView 
-            horizontal 
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.reactionsScrollContent}
-          >
-            {EMOJI_REACTIONS.map((emoji, index) => (
-              <TouchableOpacity
-                key={index}
-                onPress={() => handleEmojiReaction(emoji)}
-                style={styles.reactionButton}
-              >
-                <Text style={styles.reactionEmoji}>{emoji}</Text>
-              </TouchableOpacity>
-            ))}
-          </ScrollView>
+      {/* Bottom Input Section with Keyboard Handling */}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+        style={styles.keyboardAvoidingView}
+      >
+        <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
+          {/* Quick Reactions Row - Swipeable */}
+          <View style={styles.reactionsContainer}>
+            <ScrollView 
+              horizontal 
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.reactionsScrollContent}
+            >
+              {EMOJI_REACTIONS.map((emoji, index) => (
+                <TouchableOpacity
+                  key={index}
+                  onPress={() => handleEmojiReaction(emoji)}
+                  style={styles.reactionButton}
+                >
+                  <Text style={styles.reactionEmoji}>{emoji}</Text>
+                </TouchableOpacity>
+              ))}
+            </ScrollView>
+          </View>
+
+          {/* Input Container with Purple Background */}
+          <Animated.View style={[styles.inputContainer, { minHeight: inputHeight + 16 }]}>
+            {/* First Emoji as Primary Quick Reaction */}
+            <TouchableOpacity
+              style={styles.inputIconButton}
+              onPress={() => handleEmojiReaction(EMOJI_REACTIONS[0])}
+            >
+              <Text style={styles.primaryEmojiIcon}>{EMOJI_REACTIONS[0]}</Text>
+            </TouchableOpacity>
+
+            {/* Expandable Text Input */}
+            <TextInput
+              value={commentText}
+              onChangeText={setCommentText}
+              placeholder="Add a comment..."
+              placeholderTextColor="#FFFFFF80"
+              style={[styles.textInput, { height: inputHeight }]}
+              multiline={true}
+              onContentSizeChange={handleContentSizeChange}
+              scrollEnabled={inputHeight >= 120}
+              textAlignVertical="top"
+            />
+
+            {/* Custom Upvote Icon */}
+            <TouchableOpacity onPress={handleLike} style={styles.inputIconButton}>
+              <UpvoteIcon active={isLiked} size={20} />
+            </TouchableOpacity>
+
+            {/* GIF Icon */}
+            <TouchableOpacity
+              onPress={() => setShowGifPicker(true)}
+              style={styles.inputIconButton}
+            >
+              <GifIcon size={20} color="#FFFFFF80" />
+            </TouchableOpacity>
+
+            {/* Send Button */}
+            <TouchableOpacity
+              onPress={toggleComments}
+              style={[styles.sendButton, commentText.trim() && styles.sendButtonActive]}
+            >
+              <Send size={18} color="#FFFFFF" />
+            </TouchableOpacity>
+          </Animated.View>
         </View>
-
-        {/* Input Container with Purple Background */}
-        <Animated.View style={[styles.inputContainer, { minHeight: inputHeight + 16 }]}>
-          {/* Emoji Button */}
-          <TouchableOpacity
-            style={styles.inputIconButton}
-            onPress={() => setShowReactions(!showReactions)}
-          >
-            <Smile size={20} color="#FFFFFF80" />
-          </TouchableOpacity>
-
-          {/* Expandable Text Input */}
-          <TextInput
-            value={commentText}
-            onChangeText={setCommentText}
-            placeholder="Add a comment..."
-            placeholderTextColor="#FFFFFF80"
-            style={[styles.textInput, { height: inputHeight }]}
-            multiline={true}
-            onContentSizeChange={handleContentSizeChange}
-            scrollEnabled={inputHeight >= 120}
-            textAlignVertical="top"
-          />
-
-          {/* Custom Upvote Icon */}
-          <TouchableOpacity onPress={handleLike} style={styles.inputIconButton}>
-            <UpvoteIcon active={isLiked} size={20} />
-          </TouchableOpacity>
-
-          {/* GIF Icon with Text */}
-          <TouchableOpacity
-            onPress={() => console.log('GIF picker')}
-            style={styles.gifIconButton}
-          >
-            <Text style={styles.gifText}>GIF</Text>
-          </TouchableOpacity>
-
-          {/* Send/Comment Button */}
-          <TouchableOpacity
-            onPress={toggleComments}
-            style={styles.sendButton}
-          >
-            <MessageCircle size={18} color="#FFFFFF" />
-          </TouchableOpacity>
-        </Animated.View>
-      </View>
+      </KeyboardAvoidingView>
 
       {/* Emoji Reactions */}
       {showReactions && (
@@ -654,6 +699,13 @@ export default function StoryViewerAndroid({
         onUpvote={handleStoryUpvote}
         isLiked={isLiked}
         likeCount={storyLikes}
+      />
+
+      {/* GIF Picker */}
+      <GifPicker
+        isVisible={showGifPicker}
+        onClose={() => setShowGifPicker(false)}
+        onGifSelect={handleGifSelect}
       />
 
       {/* Share Modal */}
@@ -775,9 +827,11 @@ const styles = StyleSheet.create({
   userAvatar: {
     width: 32,
     height: 32,
+    borderRadius: 16,
     marginRight: 12,
     borderWidth: 2,
     borderColor: 'white',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
   username: {
     fontSize: 16,
@@ -788,6 +842,19 @@ const styles = StyleSheet.create({
   timeAgo: {
     fontSize: 14,
     color: 'rgba(255, 255, 255, 0.8)',
+  },
+  headerControls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  controlButton: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   closeButton: {
     width: 40,
@@ -868,11 +935,13 @@ const styles = StyleSheet.create({
     backgroundColor: 'white',
     borderRadius: 2,
   },
-  bottomInputSection: {
+  keyboardAvoidingView: {
     position: 'absolute',
     bottom: 0,
     left: 0,
     right: 0,
+  },
+  bottomInputSection: {
     backgroundColor: 'rgba(139, 92, 246, 0.15)', // Purple background like comment section
     paddingHorizontal: 16,
     paddingVertical: 12,
@@ -899,7 +968,7 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
   },
   reactionEmoji: {
-    fontSize: 18,
+    fontSize: 20,
   },
   inputContainer: {
     flexDirection: 'row',
@@ -924,21 +993,19 @@ const styles = StyleSheet.create({
     textAlignVertical: 'top',
     minHeight: 40,
   },
-  gifIconButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 8,
-    gap: 4,
-  },
-  gifText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: '#FFFFFF80',
-  },
   sendButton: {
     padding: 8,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 16,
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    transition: 'background-color 0.3s ease',
+  },
+  sendButtonActive: {
+    backgroundColor: '#DA972E', // Gold color for active state
+  },
+  primaryEmojiIcon: {
+    fontSize: 20,
   },
   commentTabBar: {
     position: 'absolute',

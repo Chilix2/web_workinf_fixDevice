@@ -98,6 +98,11 @@ export default function StoryViewerOld({
   const [showReactions, setShowReactions] = useState(false);
   const [reactionBursts, setReactionBursts] = useState<EmojiReaction[]>([]);
   const [showComments, setShowComments] = useState(false);
+  
+  // Animation values for creator transitions
+  const slideX = useSharedValue(0);
+  const fadeOpacity = useSharedValue(1);
+  const scaleValue = useSharedValue(1);
   const [isReactionCooldown, setIsReactionCooldown] = useState(false);
   const [commentText, setCommentText] = useState('');
   const [showTouringTips, setShowTouringTips] = useState(false);
@@ -146,6 +151,26 @@ export default function StoryViewerOld({
 
   // Simplified progress animation system - avoid any potential hook issues
   const progressAnimation = useSharedValue(0);
+
+  // Animated styles for creator transitions
+  const animatedContainerStyle = useAnimatedStyle(() => {
+    return {
+      transform: [
+        { translateX: slideX.value },
+        { scale: scaleValue.value }
+      ],
+      opacity: fadeOpacity.value,
+    };
+  });
+
+  const animatedContentStyle = useAnimatedStyle(() => {
+    return {
+      opacity: fadeOpacity.value,
+      transform: [
+        { scale: interpolate(fadeOpacity.value, [0, 1], [0.95, 1], Extrapolate.CLAMP) }
+      ],
+    };
+  });
   
   // Simple animated style for single progress bar
   const progressStyle = useAnimatedStyle(() => ({
@@ -227,6 +252,46 @@ export default function StoryViewerOld({
     }
   };
 
+  const animateCreatorTransition = (direction: 'next' | 'prev', callback: () => void) => {
+    // Pause story during transition
+    setIsPaused(true);
+    
+    // Start animation sequence
+    const slideDirection = direction === 'next' ? -width : width;
+    
+    // Phase 1: Slide out current creator with fade
+    slideX.value = withTiming(slideDirection * 0.3, { duration: 200 });
+    fadeOpacity.value = withTiming(0.3, { duration: 200 });
+    scaleValue.value = withTiming(0.95, { duration: 200 });
+    
+    // Phase 2: Switch creator and slide in
+    setTimeout(() => {
+      runOnJS(callback)();
+      
+      // Reset position for slide in
+      slideX.value = -slideDirection * 0.5;
+      fadeOpacity.value = 0;
+      scaleValue.value = 0.9;
+      
+      // Animate in new creator
+      slideX.value = withSpring(0, { 
+        damping: 20, 
+        stiffness: 300,
+        mass: 0.8 
+      });
+      fadeOpacity.value = withTiming(1, { duration: 300 });
+      scaleValue.value = withSpring(1, { 
+        damping: 15, 
+        stiffness: 200 
+      });
+      
+      // Resume story after animation
+      setTimeout(() => {
+        runOnJS(setIsPaused)(false);
+      }, 400);
+    }, 200);
+  };
+
   const goToNextUser = () => {
     // Mark current user's story as viewed before moving to next
     if (currentUser) {
@@ -234,8 +299,10 @@ export default function StoryViewerOld({
     }
     
     if (currentUserIndex < users.length - 1) {
-      setCurrentUserIndex(currentUserIndex + 1);
-      setCurrentSegmentIndex(0);
+      animateCreatorTransition('next', () => {
+        setCurrentUserIndex(currentUserIndex + 1);
+        setCurrentSegmentIndex(0);
+      });
     } else {
       onClose();
     }
@@ -243,9 +310,11 @@ export default function StoryViewerOld({
 
   const goToPreviousUser = () => {
     if (currentUserIndex > 0) {
-      const prevUserIndex = currentUserIndex - 1;
-      setCurrentUserIndex(prevUserIndex);
-      setCurrentSegmentIndex(users[prevUserIndex].segments.length - 1);
+      animateCreatorTransition('prev', () => {
+        const prevUserIndex = currentUserIndex - 1;
+        setCurrentUserIndex(prevUserIndex);
+        setCurrentSegmentIndex(users[prevUserIndex].segments.length - 1);
+      });
     }
   };
 

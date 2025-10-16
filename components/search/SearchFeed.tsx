@@ -13,7 +13,7 @@ import {
   Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Search, Filter, TrendingUp, Play, Heart, X, Clock, ChevronDown, Volume2, VolumeX, Maximize2 } from 'lucide-react-native';
+import { Search, Filter, TrendingUp, Play, Heart, X, Clock, ChevronDown, Volume2, VolumeX, Maximize2, Share } from 'lucide-react-native';
 import { Video, ResizeMode } from 'expo-av';
 import { useRouter } from 'expo-router';
 import Carousel from 'react-native-reanimated-carousel';
@@ -37,6 +37,7 @@ import {
 import { generateDesignerSpotlightFeed, getSpotlightAspectRatio } from '../../utils/designerSpotlightGenerator';
 import { SpotlightFeedItem } from '../../constants/designerSpotlightTypes';
 import { useUserInteraction } from '../../contexts/UserInteractionContext';
+import { NotificationService } from '../../utils/notificationService';
 
 const { width: screenWidth } = Dimensions.get('window');
 const itemWidth = responsiveSize(182); // Fixed 182px width for image content
@@ -197,6 +198,9 @@ export default function SearchFeed({
   const scrollViewRef = useRef<ScrollView>(null);
   const sessionId = useRef(Date.now().toString());
   const { toggleLike, isLiked, addToHistory } = useUserInteraction();
+
+  // Current user ID (would come from auth context in production)
+  const currentUserId = 'user1';
 
   // Use selectedCategory as the primary category identifier
   const currentCategory = selectedCategory || category || 'for_you';
@@ -1216,24 +1220,86 @@ export default function SearchFeed({
     );
   };
 
+  const handleReaction = async (item: FeedItem) => {
+    try {
+      // Toggle like state
+      const newLikedState = !item.isLiked;
+      
+      // Update item state locally (optimistic update)
+      item.isLiked = newLikedState;
+      
+      if (newLikedState) {
+        const creatorId = item.user_id || item.userId;
+        
+        // Send notification to creator (like Instagram, TikTok, Twitter)
+        await NotificationService.sendReactionNotification(
+          currentUserId,
+          creatorId,
+          item.id,
+          item.imageUrl
+        );
+        
+        // Update creator's impressions counter
+        await NotificationService.updateCreatorImpressions(creatorId);
+        
+        console.log('❤️ Liked item:', item.id, 'by creator:', creatorId);
+      } else {
+        console.log('💔 Unliked item:', item.id);
+      }
+    } catch (error) {
+      console.error('Error handling reaction:', error);
+    }
+  };
+
+  const handleShare = async (item: FeedItem) => {
+    try {
+      const creatorId = item.user_id || item.userId;
+      
+      // Update creator's impressions counter for share
+      await NotificationService.updateCreatorImpressions(creatorId);
+      
+      // Send share notification to creator
+      await NotificationService.sendShareNotification(
+        currentUserId,
+        creatorId,
+        item.id,
+        item.imageUrl
+      );
+      
+      console.log('📤 Shared item:', item.id);
+      // TODO: Implement actual share functionality (native share dialog, etc.)
+    } catch (error) {
+      console.error('Error handling share:', error);
+    }
+  };
+
   const renderItemOverlays = (item: FeedItem) => {
     return (
       <View style={styles.itemOverlays}>
-        <View style={styles.upvoteContainer}>
+        <View style={styles.actionsContainer}>
           <TouchableOpacity 
-            style={styles.upvoteIconOnly}
+            style={styles.actionButton}
             onPress={(e) => {
               e.stopPropagation();
-              console.log('❤️ Upvote item:', item.id);
+              handleReaction(item);
             }}
             activeOpacity={0.8}
             hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
           >
             <BareUpvoteIcon active={item.isLiked || false} size={16} />
           </TouchableOpacity>
-          <Text style={styles.upvoteCount}>
-            {formatSocialNumber(item.upvotes || 0)}
-          </Text>
+          
+          <TouchableOpacity 
+            style={styles.actionButton}
+            onPress={(e) => {
+              e.stopPropagation();
+              handleShare(item);
+            }}
+            activeOpacity={0.8}
+            hitSlop={{ top: 4, bottom: 4, left: 4, right: 4 }}
+          >
+            <Share size={16} color="white" />
+          </TouchableOpacity>
         </View>
       </View>
     );
@@ -1535,20 +1601,16 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     padding: responsiveSize(12),
   },
-  upvoteContainer: {
+  actionsContainer: {
+    flexDirection: 'column',
     alignItems: 'center',
+    gap: responsiveSize(8),
   },
-  upvoteIconOnly: {
+  actionButton: {
     width: responsiveSize(24),
     height: responsiveSize(24),
     justifyContent: 'center',
     alignItems: 'center',
-  },
-  upvoteCount: {
-    color: '#fff',
-    fontSize: responsiveSize(12),
-    fontWeight: '600',
-    marginTop: responsiveSize(4),
   },
   videoPlayIcon: {
     position: 'absolute',

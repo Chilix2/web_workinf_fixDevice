@@ -115,7 +115,6 @@
     "@types/react-native": "^0.72.8",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~9.2.0",
-    "expo-cli": "^6.3.10",
     "typescript": "~5.8.3"
   }
 }

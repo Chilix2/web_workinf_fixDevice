@@ -115,7 +115,7 @@ export default function CommunityPage() {
             )}
           </View>
 
-          {/* Enhanced Designer Duel Section */}
+          {/* Designer Duel Challenge Card */}
           <View style={styles.section}>
             <View style={styles.sectionHeader}>
               <View style={styles.sectionAccent} />
@@ -123,69 +123,92 @@ export default function CommunityPage() {
               <View style={styles.sectionLine} />
             </View>
             
-            {/* Hero Section with Gradient and Images */}
-            <View style={styles.heroContainer}>
-              <LinearGradient
-                colors={['#D6C1FF', '#6B3ACF']}
-                style={styles.heroGradient}
-              >
-                <View style={styles.heroContent}>
-                  <View style={styles.heroImages}>
-                    <ExpoImage
-                      source={{ uri: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=200&h=300&fit=crop' }}
-                      style={[styles.heroImage, styles.heroImageLeft]}
-                      contentFit="cover"
-                    />
-                    <ExpoImage
-                      source={{ uri: 'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=200&h=300&fit=crop' }}
-                      style={[styles.heroImage, styles.heroImageRight]}
-                      contentFit="cover"
-                    />
-                  </View>
-                  <View style={styles.heroText}>
-                    <Trophy size={32} color="#DA972E" />
-                    <Text style={styles.heroTitle}>Designers Duel</Text>
-                    <Text style={styles.heroSubtitle}>Test your fashion knowledge and earn DC points</Text>
-                  </View>
-                </View>
-              </LinearGradient>
-            </View>
-
-            {/* Blessings Card */}
-            <View style={styles.blessingsCard}>
-              <View style={styles.blessingsHeader}>
-                <Crown size={20} color="#FFD700" />
-                <Text style={styles.blessingsTitle}>Blessings</Text>
-              </View>
-              <Text style={styles.blessingsText}>
-                Complete challenges to unlock exclusive rewards and boost your fashion expertise
-              </Text>
-            </View>
-
-            {/* Three-Button CTA Section */}
-            <View style={styles.ctaContainer}>
-              <TouchableOpacity
-                style={styles.primaryButton}
+            {/* Designer Duel Card matching DailyChallenge structure */}
+            <View style={styles.designerDuelContainer}>
+              <TouchableOpacity 
+                style={styles.designerDuelCard}
                 onPress={handlePlayPress}
+                activeOpacity={0.9}
               >
-                <Play size={20} color="white" />
-                <Text style={styles.primaryButtonText}>Play</Text>
-              </TouchableOpacity>
-              
-              <View style={styles.secondaryButtonsContainer}>
-                <TouchableOpacity
-                  style={styles.secondaryButton}
-                  onPress={handlePlayFree}
+                <LinearGradient
+                  colors={['#D6C1FF', '#6B3ACF']}
+                  style={styles.designerDuelGradient}
                 >
-                  <Text style={styles.secondaryButtonText}>Play for free</Text>
+                  <View style={styles.designerDuelOverlay}>
+                    <View style={styles.designerDuelContent}>
+                      <View style={styles.designerDuelHeaderRow}>
+                        <View style={styles.designerDuelBadge}>
+                          <Text style={styles.designerDuelBadgeText}>Fashion Quiz</Text>
+                        </View>
+                        
+                        <View style={styles.designerDuelInfo}>
+                          <Crown size={14} color="#FFD700" />
+                          <Text style={styles.designerDuelInfoText}>12 Rounds</Text>
+                        </View>
+                      </View>
+                      
+                      <View style={styles.designerDuelMainContent}>
+                        <View style={styles.designerDuelImages}>
+                          <ExpoImage
+                            source={{ uri: 'https://images.unsplash.com/photo-1551028719-00167b16eac5?w=200&h=300&fit=crop' }}
+                            style={[styles.designerDuelImage, styles.designerDuelImageLeft]}
+                            contentFit="cover"
+                          />
+                          <ExpoImage
+                            source={{ uri: 'https://images.unsplash.com/photo-1515372039744-b8f02a3ae446?w=200&h=300&fit=crop' }}
+                            style={[styles.designerDuelImage, styles.designerDuelImageRight]}
+                            contentFit="cover"
+                          />
+                        </View>
+                        
+                        <Text style={styles.designerDuelTitle}>Designers Duel</Text>
+                        <Text style={styles.designerDuelSubtitle}>Test your fashion knowledge and earn DC points</Text>
+                        
+                        <View style={styles.designerDuelStatsRow}>
+                          <View style={styles.designerDuelRewardContainer}>
+                            <Trophy size={16} color="#DA972E" />
+                            <View style={styles.designerDuelDcBox}>
+                              <View style={styles.designerDuelCharacterBox}>
+                                <Text style={styles.designerDuelCharacterText}>5</Text>
+                              </View>
+                              <View style={styles.designerDuelCharacterBox}>
+                                <Text style={styles.designerDuelCharacterText}>0</Text>
+                              </View>
+                              <View style={styles.designerDuelCharacterBox}>
+                                <Text style={styles.designerDuelCharacterText}>DC</Text>
+                              </View>
+                            </View>
+                          </View>
+                          
+                          <View style={styles.designerDuelParticipantsBadge}>
+                            <Star size={14} color="white" />
+                            <Text style={styles.designerDuelParticipantsText}>Daily</Text>
+                          </View>
+                        </View>
+                      </View>
+                    </View>
+                  </View>
+                </LinearGradient>
+              </TouchableOpacity>
+
+              {/* Play Buttons at bottom matching JOIN button structure */}
+              <View style={styles.designerDuelButtonsContainer}>
+                <TouchableOpacity 
+                  style={styles.designerDuelPlayFreeButton}
+                  onPress={handlePlayFree}
+                  activeOpacity={0.8}
+                >
+                  <Play size={16} color="#DA972E" />
+                  <Text style={styles.designerDuelPlayFreeText}>PLAY FOR FREE</Text>
                 </TouchableOpacity>
                 
-                <TouchableOpacity
-                  style={styles.boostButton}
+                <TouchableOpacity 
+                  style={styles.designerDuelBoostButton}
                   onPress={handlePlayBoost}
+                  activeOpacity={0.8}
                 >
                   <Zap size={16} color="#FFD700" />
-                  <Text style={styles.boostButtonText}>Get five times more DC (€5)</Text>
+                  <Text style={styles.designerDuelBoostText}>5X BOOST (€5)</Text>
                 </TouchableOpacity>
               </View>
             </View>
@@ -356,146 +379,197 @@ const styles = StyleSheet.create({
     marginLeft: 8,
     backgroundColor: `${activeTheme.colors.primary}50`,
   },
-  // Hero Section Styles
-  heroContainer: {
-    marginBottom: 16,
+  // Designer Duel Challenge Card Styles (matching DailyChallenge structure)
+  designerDuelContainer: {
+    marginVertical: 10,
     borderRadius: 16,
     overflow: 'hidden',
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 8,
   },
-  heroGradient: {
-    padding: 24,
+  designerDuelCard: {
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    overflow: 'hidden',
+    height: 220,
   },
-  heroContent: {
+  designerDuelGradient: {
+    width: '100%',
+    height: '100%',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+  },
+  designerDuelOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0, 0, 0, 0.3)',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    padding: 15,
+    justifyContent: 'flex-end',
+  },
+  designerDuelContent: {
+    flex: 1,
+    justifyContent: 'space-between',
+  },
+  designerDuelHeaderRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
-  heroImages: {
+  designerDuelBadge: {
+    backgroundColor: activeTheme.colors.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+  },
+  designerDuelBadgeText: {
+    color: 'white',
+    fontWeight: '600',
+    fontSize: 12,
+  },
+  designerDuelInfo: {
     flexDirection: 'row',
-    marginBottom: 20,
-    gap: 12,
+    alignItems: 'center',
+    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
+    gap: 5,
   },
-  heroImage: {
-    width: 80,
-    height: 120,
-    borderRadius: 12,
+  designerDuelInfoText: {
+    color: 'white',
+    fontSize: 12,
   },
-  heroImageLeft: {
+  designerDuelMainContent: {
+    alignItems: 'center',
+    marginTop: 'auto',
+  },
+  designerDuelImages: {
+    flexDirection: 'row',
+    marginBottom: 12,
+    gap: 8,
+  },
+  designerDuelImage: {
+    width: 50,
+    height: 75,
+    borderRadius: 8,
+  },
+  designerDuelImageLeft: {
     transform: [{ rotate: '-5deg' }],
   },
-  heroImageRight: {
+  designerDuelImageRight: {
     transform: [{ rotate: '5deg' }],
   },
-  heroText: {
-    alignItems: 'center',
-  },
-  heroTitle: {
-    fontSize: 28,
-    fontWeight: 'bold',
+  designerDuelTitle: {
     color: 'white',
-    marginTop: 12,
-    marginBottom: 8,
-  },
-  heroSubtitle: {
-    fontSize: 16,
-    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: 24,
+    fontWeight: '700',
+    marginBottom: 5,
     textAlign: 'center',
-    lineHeight: 22,
+    textShadowColor: 'rgba(0, 0, 0, 0.75)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
-  // Blessings Card Styles
-  blessingsCard: {
-    backgroundColor: 'white',
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 92, 246, 0.2)',
-    elevation: 2,
+  designerDuelSubtitle: {
+    color: 'rgba(255, 255, 255, 0.8)',
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: 10,
+  },
+  designerDuelStatsRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    width: '100%',
+  },
+  designerDuelRewardContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    flex: 1,
+  },
+  designerDuelDcBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  designerDuelCharacterBox: {
+    backgroundColor: '#DA972E',
+    borderRadius: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: 18,
+    height: 18,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-  },
-  blessingsHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 8,
-  },
-  blessingsTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#1f2937',
-    marginLeft: 8,
-  },
-  blessingsText: {
-    fontSize: 14,
-    color: '#6b7280',
-    lineHeight: 20,
-  },
-  // CTA Section Styles
-  ctaContainer: {
-    gap: 12,
-  },
-  primaryButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: '#6B3ACF',
-    paddingVertical: 16,
-    paddingHorizontal: 24,
-    borderRadius: 12,
-    gap: 8,
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
     elevation: 2,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
   },
-  primaryButtonText: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: 'white',
+  designerDuelCharacterText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '900',
+    textAlign: 'center',
+    lineHeight: 18,
+    includeFontPadding: false,
+    textAlignVertical: 'center',
   },
-  secondaryButtonsContainer: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  secondaryButton: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(139, 92, 246, 0.1)',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(139, 92, 246, 0.3)',
-  },
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: '500',
-    color: '#6B3ACF',
-  },
-  boostButton: {
-    flex: 1,
+  designerDuelParticipantsBadge: {
+    backgroundColor: activeTheme.colors.success,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 20,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(255, 215, 0, 0.1)',
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: 'rgba(255, 215, 0, 0.3)',
     gap: 4,
   },
-  boostButtonText: {
+  designerDuelParticipantsText: {
+    color: 'white',
+    fontWeight: '600',
+    fontSize: 12,
+  },
+  // Designer Duel Buttons Container (matching JOIN button structure)
+  designerDuelButtonsContainer: {
+    flexDirection: 'row',
+    borderBottomLeftRadius: 16,
+    borderBottomRightRadius: 16,
+    overflow: 'hidden',
+  },
+  designerDuelPlayFreeButton: {
+    flex: 1,
+    backgroundColor: 'rgba(218, 151, 46, 0.1)',
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    borderRightWidth: 0.5,
+    borderRightColor: 'rgba(218, 151, 46, 0.3)',
+  },
+  designerDuelPlayFreeText: {
+    color: '#DA972E',
     fontSize: 14,
-    fontWeight: '500',
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
+  },
+  designerDuelBoostButton: {
+    flex: 1,
+    backgroundColor: 'rgba(255, 215, 0, 0.1)',
+    paddingVertical: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: 8,
+    borderLeftWidth: 0.5,
+    borderLeftColor: 'rgba(255, 215, 0, 0.3)',
+  },
+  designerDuelBoostText: {
     color: '#FFD700',
+    fontSize: 14,
+    fontWeight: '700',
+    textTransform: 'uppercase',
+    letterSpacing: 1,
   },
   // Instructions Modal Styles
   instructionsContainer: {

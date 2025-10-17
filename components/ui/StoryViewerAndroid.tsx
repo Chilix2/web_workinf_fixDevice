@@ -12,9 +12,10 @@ import {
   PanResponder,
   ScrollView,
   KeyboardAvoidingView,
-  Platform
+  Platform,
+  Keyboard
 } from 'react-native';
-import { X, Heart, Smile, ArrowLeft, ArrowRight, Send, MessageCircle, Image as GifIcon, Play, Pause, Volume2, VolumeX } from 'lucide-react-native';
+import { X, Send, FileImage, Play, Pause, Volume2, VolumeX } from 'lucide-react-native';
 import { SaveIcon, UpvoteIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
@@ -111,6 +112,7 @@ export default function StoryViewerAndroid({
   const [inputHeight, setInputHeight] = useState(40);
   const [showGifPicker, setShowGifPicker] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   // Android-compatible animations using React Native's Animated API
   const progressAnimation = useRef(new Animated.Value(0)).current;
@@ -141,6 +143,26 @@ export default function StoryViewerAndroid({
       }
     };
   }, [currentUserIndex, currentSegmentIndex, isPaused]);
+
+  // Keyboard handling
+  useEffect(() => {
+    const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', (e) => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
+      setKeyboardHeight(0);
+    });
+
+    return () => {
+      keyboardDidShowListener?.remove();
+      keyboardDidHideListener?.remove();
+    };
+  }, []);
+
+  // Clear reactions when moving to new story
+  useEffect(() => {
+    setReactionBursts([]);
+  }, [currentUserIndex, currentSegmentIndex]);
 
   const startProgress = () => {
     if (!currentSegment) return;
@@ -389,6 +411,12 @@ export default function StoryViewerAndroid({
           isMuted={isMuted}
           resizeMode={ResizeMode.COVER}
           useNativeControls={false}
+          onError={(error) => {
+            console.log('Video loading error:', error);
+          }}
+          onLoad={(status) => {
+            console.log('Video loaded:', status);
+          }}
         />
       );
     }
@@ -399,6 +427,11 @@ export default function StoryViewerAndroid({
         style={styles.media}
         contentFit="cover"
         transition={300}
+        placeholder="https://via.placeholder.com/400x600/333333/FFFFFF?text=Loading"
+        onError={(error) => {
+          console.log('Image loading error:', error);
+        }}
+        cachePolicy="memory-disk"
       />
     );
   };
@@ -546,18 +579,6 @@ export default function StoryViewerAndroid({
         </View>
       </View>
 
-      {/* Navigation Hints */}
-      {currentUserIndex > 0 && (
-        <TouchableOpacity style={styles.navHintLeft} onPress={goToPreviousUser}>
-          <ArrowLeft size={20} color="rgba(255, 255, 255, 0.6)" />
-        </TouchableOpacity>
-      )}
-
-      {currentUserIndex < users.length - 1 && (
-        <TouchableOpacity style={styles.navHintRight} onPress={goToNextUser}>
-          <ArrowRight size={20} color="rgba(255, 255, 255, 0.6)" />
-        </TouchableOpacity>
-      )}
 
       {/* Comment Tab Bar - Floating UI Element */}
       {showCommentTab && (
@@ -583,7 +604,8 @@ export default function StoryViewerAndroid({
       {/* Bottom Input Section with Keyboard Handling */}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        style={styles.keyboardAvoidingView}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 60 : 0}
+        style={[styles.keyboardAvoidingView, { marginBottom: keyboardHeight > 0 ? keyboardHeight - insets.bottom : 0 }]}
       >
         <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
           {/* Quick Reactions Row - Swipeable */}
@@ -606,13 +628,13 @@ export default function StoryViewerAndroid({
           </View>
 
           {/* Input Container with Purple Background */}
-          <Animated.View style={[styles.inputContainer, { minHeight: inputHeight + 16 }]}>
-            {/* First Emoji as Primary Quick Reaction */}
+          <View style={[styles.inputContainer, { minHeight: inputHeight + 16 }]}>
+            {/* GIF Icon */}
             <TouchableOpacity
+              onPress={() => setShowGifPicker(true)}
               style={styles.inputIconButton}
-              onPress={() => handleEmojiReaction(EMOJI_REACTIONS[0])}
             >
-              <Text style={styles.primaryEmojiIcon}>{EMOJI_REACTIONS[0]}</Text>
+              <FileImage size={20} color="#FFFFFF80" />
             </TouchableOpacity>
 
             {/* Expandable Text Input */}
@@ -633,14 +655,6 @@ export default function StoryViewerAndroid({
               <UpvoteIcon active={isLiked} size={20} />
             </TouchableOpacity>
 
-            {/* GIF Icon */}
-            <TouchableOpacity
-              onPress={() => setShowGifPicker(true)}
-              style={styles.inputIconButton}
-            >
-              <GifIcon size={20} color="#FFFFFF80" />
-            </TouchableOpacity>
-
             {/* Send Button */}
             <TouchableOpacity
               onPress={toggleComments}
@@ -648,7 +662,7 @@ export default function StoryViewerAndroid({
             >
               <Send size={18} color="#FFFFFF" />
             </TouchableOpacity>
-          </Animated.View>
+          </View>
         </View>
       </KeyboardAvoidingView>
 
@@ -864,30 +878,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  navHintLeft: {
-    position: 'absolute',
-    left: 16,
-    top: '50%',
-    transform: [{ translateY: -20 }],
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  navHintRight: {
-    position: 'absolute',
-    right: 16,
-    top: '50%',
-    transform: [{ translateY: -20 }],
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   emojiReactions: {
     position: 'absolute',
     bottom: 170,
@@ -972,8 +962,8 @@ const styles = StyleSheet.create({
   },
   inputContainer: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
-    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    alignItems: 'center',
+    backgroundColor: 'rgba(139, 92, 246, 0.3)',
     borderRadius: 20,
     paddingHorizontal: 12,
     paddingVertical: 8,
@@ -990,7 +980,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     marginHorizontal: 8,
     paddingVertical: 8,
-    textAlignVertical: 'top',
+    textAlignVertical: 'center',
     minHeight: 40,
   },
   sendButton: {

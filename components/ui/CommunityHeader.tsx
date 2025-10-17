@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShoppingCart, Trophy } from 'lucide-react-native';
 import { activeTheme } from '../../constants/themes';
+import { formatSocialNumber } from '../../utils/formatters';
 
 interface CommunityHeaderProps {
   activeTab: string;
@@ -47,9 +48,9 @@ export default function CommunityHeader({ activeTab, onTabPress, onBasketPress, 
           
           <View style={styles.rightIcons}>
             {/* DC Balance */}
-            <TouchableOpacity style={[styles.dcBalance, themeStyles.dcBalance]}>
+            <TouchableOpacity style={styles.dcBalance}>
               <Trophy size={16} color="#DA972E" />
-              <Text style={[styles.dcAmount, themeStyles.dcAmount]}>1,250</Text>
+              <Text style={styles.dcAmount}>{formatSocialNumber(1250)} DC</Text>
             </TouchableOpacity>
             
             {/* Shopping Basket */}
@@ -128,11 +129,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 20,
+    backgroundColor: '#DA972E',
     gap: 6,
   },
   dcAmount: {
     fontSize: 14,
     fontWeight: '600',
+    color: '#FFFFFF',
   },
   basketButton: {
     position: 'relative',

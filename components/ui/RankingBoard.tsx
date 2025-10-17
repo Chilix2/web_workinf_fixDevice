@@ -45,41 +45,43 @@ const RankingBoard: React.FC<RankingBoardProps> = ({ onUserPress }) => {
   };
 
   const renderRankItem = ({ item, index }: { item: typeof users[0], index: number }) => (
-    <TouchableOpacity 
-      style={styles.rankItem}
-      onPress={() => onUserPress(item.id)}
-    >
-      <View style={styles.rankPosition}>
-        <Text style={[
-          styles.rankNumber,
-          index === 0 ? styles.firstPlace : 
-          index === 1 ? styles.secondPlace :
-          index === 2 ? styles.thirdPlace : null
-        ]}>
-          {index + 1}
-        </Text>
-      </View>
-      
-      {/* Golden separator line */}
-      <View style={styles.separatorLine} />
-      
-      <StoryRing
-        user={item}
-        size={40}
+    <View>
+      <TouchableOpacity 
+        style={styles.rankItem}
         onPress={() => onUserPress(item.id)}
-      />
+      >
+        <View style={styles.rankPosition}>
+          <Text style={[
+            styles.rankNumber,
+            index === 0 ? styles.firstPlace : 
+            index === 1 ? styles.secondPlace :
+            index === 2 ? styles.thirdPlace : null
+          ]}>
+            {index + 1}
+          </Text>
+        </View>
+        
+        <StoryRing
+          user={item}
+          size={40}
+          onPress={() => onUserPress(item.id)}
+        />
+        
+        <View style={styles.userInfo}>
+          <Text style={styles.username}>{item.username}</Text>
+          <Text style={styles.userType}>
+            {item.dresscode || 'Streetwear'}
+          </Text>
+        </View>
+        
+        <View style={styles.pointsContainer}>
+          <Text style={styles.dcPointsText}>{formatSocialNumber(item.dcPoints)}</Text>
+        </View>
+      </TouchableOpacity>
       
-      <View style={styles.userInfo}>
-        <Text style={styles.username}>{item.username}</Text>
-        <Text style={styles.userType}>
-          {item.dresscode || 'Streetwear'}
-        </Text>
-      </View>
-      
-      <View style={styles.pointsContainer}>
-        <Text style={styles.dcPointsText}>{formatSocialNumber(item.dcPoints)}</Text>
-      </View>
-    </TouchableOpacity>
+      {/* Golden underline separator spanning full width */}
+      <View style={styles.underlineSeparator} />
+    </View>
   );
 
   return (
@@ -176,12 +178,12 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#E5E7EB',
   },
-  separatorLine: {
-    width: 40,
+  underlineSeparator: {
     height: 1,
     backgroundColor: '#DA972E',
-    marginHorizontal: 8,
-    alignSelf: 'center',
+    marginHorizontal: 15,
+    marginTop: 8,
+    marginBottom: 8,
   },
   rankNumber: {
     fontWeight: '700',

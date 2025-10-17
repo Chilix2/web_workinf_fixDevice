@@ -14,45 +14,57 @@ import { Image } from 'expo-image';
 import { X, Search } from 'lucide-react-native';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
-const PICKER_HEIGHT = SCREEN_HEIGHT * 0.33; // 1/3 of screen height
+const PICKER_HEIGHT = SCREEN_HEIGHT * 0.5; // 1/2 of screen height
 
-// Sample trending GIFs (in a real app, these would come from Giphy API)
+// Sample trending GIFs (using reliable sources)
 const TRENDING_GIFS = [
   {
     id: '1',
-    url: 'https://media.giphy.com/media/l2YWvhVbYJzjJHKDe/giphy.gif',
+    url: 'https://media.giphy.com/media/MDJ9IbxxvDUQM/giphy.gif',
     title: 'Heart Eyes',
-    preview: 'https://media.giphy.com/media/l2YWvhVbYJzjJHKDe/200w.gif',
+    preview: 'https://media.giphy.com/media/MDJ9IbxxvDUQM/200.gif',
   },
   {
     id: '2',
-    url: 'https://media.giphy.com/media/3o7TKU8RvQuomFfUUU/giphy.gif',
+    url: 'https://media.giphy.com/media/QEYYlJqOaEhXrjTrOH/giphy.gif',
     title: 'Fire',
-    preview: 'https://media.giphy.com/media/3o7TKU8RvQuomFfUUU/200w.gif',
+    preview: 'https://media.giphy.com/media/QEYYlJqOaEhXrjTrOH/200.gif',
   },
   {
     id: '3',
-    url: 'https://media.giphy.com/media/l0HlNQ03J5JxX6lva/giphy.gif',
+    url: 'https://media.giphy.com/media/7rj2ZgttvgomY/giphy.gif',
     title: 'Clap',
-    preview: 'https://media.giphy.com/media/l0HlNQ03J5JxX6lva/200w.gif',
+    preview: 'https://media.giphy.com/media/7rj2ZgttvgomY/200.gif',
   },
   {
     id: '4',
-    url: 'https://media.giphy.com/media/26BRv0ThflsHCqDrG/giphy.gif',
+    url: 'https://media.giphy.com/media/26BRBKqUiq586bRVm/giphy.gif',
     title: 'Sparkle',
-    preview: 'https://media.giphy.com/media/26BRv0ThflsHCqDrG/200w.gif',
+    preview: 'https://media.giphy.com/media/26BRBKqUiq586bRVm/200.gif',
   },
   {
     id: '5',
-    url: 'https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/giphy.gif',
+    url: 'https://media.giphy.com/media/3o6Zt6KHxJTbXCnSvu/giphy.gif',
     title: 'Love',
-    preview: 'https://media.giphy.com/media/xT9IgG50Fb7Mi0prBC/200w.gif',
+    preview: 'https://media.giphy.com/media/3o6Zt6KHxJTbXCnSvu/200.gif',
   },
   {
     id: '6',
-    url: 'https://media.giphy.com/media/26ufdipQqU2lhNA4g/giphy.gif',
+    url: 'https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/giphy.gif',
     title: 'Wow',
-    preview: 'https://media.giphy.com/media/26ufdipQqU2lhNA4g/200w.gif',
+    preview: 'https://media.giphy.com/media/xT0xeJpnrWC4XWblEk/200.gif',
+  },
+  {
+    id: '7',
+    url: 'https://media.giphy.com/media/l1J9FiGxR61OcF2mI/giphy.gif',
+    title: 'Thumbs Up',
+    preview: 'https://media.giphy.com/media/l1J9FiGxR61OcF2mI/200.gif',
+  },
+  {
+    id: '8',
+    url: 'https://media.giphy.com/media/26u4cqiYI30juCOGY/giphy.gif',
+    title: 'Dance',
+    preview: 'https://media.giphy.com/media/26u4cqiYI30juCOGY/200.gif',
   },
 ];
 
@@ -131,11 +143,16 @@ export default function GifPicker({ isVisible, onClose, onGifSelect }: GifPicker
                     ]}
                     onPress={() => handleGifSelect(gif)}
                   >
-                    <Image
-                      source={{ uri: gif.preview }}
-                      style={styles.gifImage}
-                      contentFit="cover"
-                    />
+            <Image
+              source={{ uri: gif.preview }}
+              style={styles.gifImage}
+              contentFit="cover"
+              placeholder="https://via.placeholder.com/100x100/333333/FFFFFF?text=GIF"
+              onError={(error) => {
+                console.log('GIF loading error:', error);
+              }}
+              cachePolicy="memory-disk"
+            />
                     <Text style={styles.gifTitle} numberOfLines={1}>
                       {gif.title}
                     </Text>

@@ -155,26 +155,26 @@ const EmojiAnimation: React.FC<EmojiAnimationProps> = ({ reaction, onComplete })
       startAnimation();
     }
     
-    // Fade out animation
-    const fadeDelay = isHeartEmoji ? 1500 : 1000 + Math.random() * 400;
-    setTimeout(() => {
-      Animated.parallel([
-        Animated.timing(opacity, {
-          toValue: 0,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-        Animated.timing(scale, {
-          toValue: 0.7,
-          duration: 400,
-          useNativeDriver: true,
-        }),
-      ]).start((finished) => {
-        if (finished) {
-          onComplete(reaction.id);
-        }
-      });
-    }, fadeDelay);
+        // Fade out animation - reduced to 2 seconds max
+        const fadeDelay = isHeartEmoji ? 1500 : 1000;
+        setTimeout(() => {
+          Animated.parallel([
+            Animated.timing(opacity, {
+              toValue: 0,
+              duration: 500,
+              useNativeDriver: true,
+            }),
+            Animated.timing(scale, {
+              toValue: 0.7,
+              duration: 500,
+              useNativeDriver: true,
+            }),
+          ]).start((finished) => {
+            if (finished) {
+              onComplete(reaction.id);
+            }
+          });
+        }, fadeDelay);
   }, [reaction.id, onComplete]);
 
   const dynamicSize = EMOJI_SIZES[Math.floor(Math.random() * EMOJI_SIZES.length)];

@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image } from 'react-native';
+import FastImage from 'react-native-fast-image';
 import { useTheme } from '../../hooks/useTheme';
 import Svg, { Circle, Rect, Defs, LinearGradient as SvgLinearGradient, Stop } from 'react-native-svg';
 import { getUserStoryPresence, getStoryRingColors } from '../../utils/storyPresence';
@@ -135,13 +135,17 @@ export function UserAvatar({
             backgroundColor: 'transparent',
           }}>
             {/* Profile Image - Cover */}
-            <Image
-              source={{ uri: user.avatar }}
+            <FastImage
+              source={{ 
+                uri: user.avatar,
+                priority: FastImage.priority.high,
+                cache: FastImage.cacheControl.immutable
+              }}
               style={{
                 width: D,
                 height: D,
               }}
-              resizeMode="cover"
+              resizeMode={FastImage.resizeMode.cover}
             />
           </View>
         </View>
@@ -157,13 +161,17 @@ export function UserAvatar({
             overflow: 'hidden',
           }}
         >
-          <Image
-            source={{ uri: user.avatar }}
+          <FastImage
+            source={{ 
+              uri: user.avatar,
+              priority: FastImage.priority.normal,
+              cache: FastImage.cacheControl.immutable
+            }}
             style={{
               width: effectiveSize,
               height: effectiveSize,
             }}
-            resizeMode="cover"
+            resizeMode={FastImage.resizeMode.cover}
           />
         </View>
       );

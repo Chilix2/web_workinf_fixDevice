@@ -10,8 +10,8 @@ import {
   Modal,
   SafeAreaView,
 } from 'react-native';
-import { Image } from 'expo-image';
-import { X, Search } from 'lucide-react-native';
+import FastImage from 'react-native-fast-image';
+import { X, Search, Image as ImageIcon } from 'lucide-react-native';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
 const PICKER_HEIGHT = SCREEN_HEIGHT * 0.5; // 1/2 of screen height
@@ -143,15 +143,17 @@ export default function GifPicker({ isVisible, onClose, onGifSelect }: GifPicker
                     ]}
                     onPress={() => handleGifSelect(gif)}
                   >
-            <Image
-              source={{ uri: gif.preview }}
+            <FastImage
+              source={{ 
+                uri: gif.preview,
+                priority: FastImage.priority.normal,
+                cache: FastImage.cacheControl.immutable
+              }}
               style={styles.gifImage}
-              contentFit="cover"
-              placeholder="https://via.placeholder.com/100x100/333333/FFFFFF?text=GIF"
+              resizeMode={FastImage.resizeMode.cover}
               onError={(error) => {
                 console.log('GIF loading error:', error);
               }}
-              cachePolicy="memory-disk"
             />
                     <Text style={styles.gifTitle} numberOfLines={1}>
                       {gif.title}

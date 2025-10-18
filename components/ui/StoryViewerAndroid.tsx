@@ -15,12 +15,14 @@ import {
   Platform,
   Keyboard
 } from 'react-native';
-import { X, Send, FileImage, Play, Pause, Volume2, VolumeX } from 'lucide-react-native';
+import { X, Send, FileImage, Play, Pause, Volume2, VolumeX, Heart } from 'lucide-react-native';
 import { SaveIcon, UpvoteIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image } from 'expo-image';
+import FastImage from 'react-native-fast-image';
 import { Video, ResizeMode } from 'expo-av';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { GestureDetector, Gesture } from 'react-native-gesture-handler';
+import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { activeTheme } from '../../constants/themes';
 import { markStoryAsViewed } from '../../utils/storyStateManager';
@@ -123,6 +125,21 @@ export default function StoryViewerAndroid({
   const scale = useRef(new Animated.Value(1)).current;
   const commentSectionTranslateY = useRef(new Animated.Value(height)).current;
 
+  // Gesture handler states
+  const [zoomScale, setZoomScale] = useState(1);
+  const [zoomTranslateX, setZoomTranslateX] = useState(0);
+  const [zoomTranslateY, setZoomTranslateY] = useState(0);
+  const [showHeartAnimation, setShowHeartAnimation] = useState(false);
+  const [heartPosition, setHeartPosition] = useState({ x: 0, y: 0 });
+  
+  // Animated values for gestures
+  const zoomScaleAnim = useRef(new Animated.Value(1)).current;
+  const zoomTranslateXAnim = useRef(new Animated.Value(0)).current;
+  const zoomTranslateYAnim = useRef(new Animated.Value(0)).current;
+  const heartScaleAnim = useRef(new Animated.Value(0)).current;
+  const heartOpacityAnim = useRef(new Animated.Value(1)).current;
+  const swipeDownTranslateY = useRef(new Animated.Value(0)).current;
+
   const currentUser = users[currentUserIndex];
   const currentSegment = currentUser?.segments[currentSegmentIndex];
   const totalSegments = currentUser?.segments.length || 0;
@@ -178,6 +195,18 @@ export default function StoryViewerAndroid({
   useEffect(() => {
     setReactionBursts([]);
   }, [currentUserIndex, currentSegmentIndex]);
+
+  // Pause story when keyboard is open or GIF picker is visible
+  useEffect(() => {
+    if (keyboardHeight > 0 || showGifPicker || showCommentTab) {
+      pauseProgress();
+    } else {
+      // Only resume if not manually paused
+      if (!isPaused && !showComments) {
+        resumeProgress();
+      }
+    }
+  }, [keyboardHeight, showGifPicker, showCommentTab]);
 
   const startProgress = () => {
     if (!currentSegment) return;
@@ -268,14 +297,16 @@ export default function StoryViewerAndroid({
     onPanResponderGrant: (evt) => {
       pauseProgress();
       
-      // Handle double-tap for upvote
+      // Handle double-tap for upvote with heart animation
       const now = Date.now();
       const DOUBLE_TAP_DELAY = 300;
       
       if (now - lastTap.current < DOUBLE_TAP_DELAY) {
-        // Double tap detected - trigger upvote
-        handleLike();
-        console.log('Double tap upvote activated');
+        // Double tap detected - trigger upvote with heart animation
+        const x = evt.nativeEvent.locationX;
+        const y = evt.nativeEvent.locationY;
+        handleDoubleTap(x, y);
+        console.log('Double tap upvote activated at:', { x, y });
       }
       
       lastTap.current = now;
@@ -325,7 +356,38 @@ export default function StoryViewerAndroid({
     }
   };
 
-  const handleDoubleTap = () => {
+  const handleDoubleTap = (x: number, y: number) => {
+    // Trigger haptic feedback
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    
+    // Show heart animation at tap position
+    setHeartPosition({ x, y });
+    setShowHeartAnimation(true);
+    
+    // Animate heart
+    heartScaleAnim.setValue(0);
+    heartOpacityAnim.setValue(1);
+    
+    Animated.sequence([
+      Animated.parallel([
+        Animated.spring(heartScaleAnim, {
+          toValue: 1.5,
+          friction: 3,
+          tension: 40,
+          useNativeDriver: true,
+        }),
+        Animated.timing(heartOpacityAnim, {
+          toValue: 0,
+          duration: 800,
+          delay: 200,
+          useNativeDriver: true,
+        }),
+      ]),
+    ]).start(() => {
+      setShowHeartAnimation(false);
+    });
+    
+    // Trigger like action
     handleLike();
   };
 
@@ -450,19 +512,20 @@ export default function StoryViewerAndroid({
     }
 
     return (
-      <Image
-        source={{ uri: currentSegment.mediaUri }}
+      <FastImage
+        source={{ 
+          uri: currentSegment.mediaUri,
+          priority: FastImage.priority.high,
+          cache: FastImage.cacheControl.immutable
+        }}
         style={styles.media}
-        contentFit="cover"
-        transition={300}
-        placeholder="https://via.placeholder.com/400x600/333333/FFFFFF?text=Loading"
+        resizeMode={FastImage.resizeMode.cover}
         onError={(error) => {
           console.log('Image loading error:', error);
         }}
         onLoad={() => {
           console.log('Image loaded successfully');
         }}
-        cachePolicy="memory-disk"
       />
     );
   };
@@ -525,6 +588,24 @@ export default function StoryViewerAndroid({
                 {currentSegment.textOverlay}
               </Text>
             </View>
+          )}
+
+          {/* Double-Tap Heart Animation */}
+          {showHeartAnimation && (
+            <Animated.View
+              style={[
+                styles.heartAnimation,
+                {
+                  left: heartPosition.x - 50,
+                  top: heartPosition.y - 50,
+                  transform: [{ scale: heartScaleAnim }],
+                  opacity: heartOpacityAnim,
+                },
+              ]}
+              pointerEvents="none"
+            >
+              <Heart size={100} color="#FF3B5C" fill="#FF3B5C" />
+            </Animated.View>
           )}
         </TouchableOpacity>
       </Animated.View>
@@ -1015,10 +1096,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   gifIconContainer: {
-    width: 40,
-    height: 40,
-    borderRadius: 8,
-    borderWidth: 1,
+    width: 32,
+    height: 32,
+    borderRadius: 4,
+    borderWidth: 1.5,
     borderColor: '#FFFFFF',
     backgroundColor: 'transparent',
     alignItems: 'center',
@@ -1027,8 +1108,9 @@ const styles = StyleSheet.create({
   },
   gifIconText: {
     color: '#FFFFFF',
-    fontSize: 12,
-    fontWeight: '600',
+    fontSize: 10,
+    fontWeight: '700',
+    letterSpacing: 0.5,
   },
   textInput: {
     flex: 1,
@@ -1090,5 +1172,13 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: 12,
     fontWeight: '600',
+  },
+  heartAnimation: {
+    position: 'absolute',
+    width: 100,
+    height: 100,
+    justifyContent: 'center',
+    alignItems: 'center',
+    zIndex: 1000,
   },
 });

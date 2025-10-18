@@ -1,7 +1,7 @@
 import React from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Image } from 'expo-image';
+import FastImage from 'react-native-fast-image';
 import { getProfileImageStyle, getStoryRingStyle } from '../../utils/profileImageUtils';
 import { activeTheme } from '../../constants/themes';
 import { hasActiveStory, User } from '../../constants/mockData';
@@ -58,11 +58,14 @@ const StoryRing: React.FC<StoryRingProps> = ({
   const getRingColors = () => {
     switch (storyStatus) {
       case 'unseen':
-        return ['#947CC4', '#E6E6FA'] as const; // Lavender gradient: purple → lavender
+        // Instagram gradient: orange → pink → purple
+        return ['#F58529', '#DD2A7B', '#8134AF'] as const;
       case 'partial':
-        return ['#947CC4', '#E6E6FA'] as const; // Same as unseen
+        // Same as unseen for active stories
+        return ['#F58529', '#DD2A7B', '#8134AF'] as const;
       case 'seen':
-        return ['rgba(142, 142, 142, 0.25)', 'rgba(142, 142, 142, 0.25)'] as const; // Light gray with transparency for seen stories
+        // Gray ring for viewed stories
+        return ['#8E8E8E', '#8E8E8E'] as const;
       case 'none':
       default:
         return ['transparent', 'transparent'] as const; // No ring for users without stories
@@ -103,8 +106,12 @@ const StoryRing: React.FC<StoryRingProps> = ({
                 borderRadius: imageStyle.borderRadius 
               }
             ]}>
-              <Image
-                source={{ uri: user.avatar }}
+              <FastImage
+                source={{ 
+                  uri: user.avatar,
+                  priority: FastImage.priority.high,
+                  cache: FastImage.cacheControl.immutable
+                }}
                 style={[
                   styles.avatar,
                   { 
@@ -113,8 +120,7 @@ const StoryRing: React.FC<StoryRingProps> = ({
                     borderRadius: imageStyle.borderRadius 
                   }
                 ]}
-                contentFit="cover"
-                transition={300}
+                resizeMode={FastImage.resizeMode.cover}
               />
             </View>
           </View>
@@ -128,8 +134,12 @@ const StoryRing: React.FC<StoryRingProps> = ({
             borderRadius: imageStyle.borderRadius 
           }
         ]}>
-          <Image
-            source={{ uri: user.avatar }}
+          <FastImage
+            source={{ 
+              uri: user.avatar,
+              priority: FastImage.priority.normal,
+              cache: FastImage.cacheControl.immutable
+            }}
             style={[
               styles.avatar,
               { 
@@ -138,8 +148,7 @@ const StoryRing: React.FC<StoryRingProps> = ({
                 borderRadius: imageStyle.borderRadius 
               }
             ]}
-            contentFit="cover"
-            transition={300}
+            resizeMode={FastImage.resizeMode.cover}
           />
         </View>
       )}

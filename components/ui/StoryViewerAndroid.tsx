@@ -20,13 +20,13 @@ import { X, Send, FileImage, Play, Pause, Volume2, VolumeX, Heart, MessageCircle
 import { SaveIcon, UpvoteIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import FastImage from 'react-native-fast-image';
-import { Video, ResizeMode } from 'expo-av';
+import Video, { ResizeMode } from 'react-native-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import * as Haptics from 'expo-haptics';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { activeTheme } from '../../constants/themes';
-import { markStoryAsViewed } from '../../utils/storyStateManager';
+import { markStorySegmentViewed, markUserStoryViewed, initializeStoryStatusManager } from '../../utils/storyStatusManager';
 import { EmojiReaction } from '../../types/story';
 import EmojiAnimations from './EmojiAnimations';
 import ShareActionSheet from './ShareActionSheet';
@@ -153,10 +153,20 @@ export default function StoryViewerAndroid({
     totalSegments,
   });
 
+  // Initialize story status manager
+  useEffect(() => {
+    initializeStoryStatusManager();
+  }, []);
+
   // Auto-play logic
   useEffect(() => {
     if (!isPaused && currentSegment) {
       startProgress();
+      
+      // Mark current segment as viewed when it starts playing
+      if (currentUser && currentSegment) {
+        markStorySegmentViewed(currentUser.id, currentSegment.id);
+      }
     }
     return () => {
       if (storyTimer.current) {
@@ -246,13 +256,13 @@ export default function StoryViewerAndroid({
       setCurrentSegmentIndex(currentSegmentIndex + 1);
     } else if (currentUserIndex < users.length - 1) {
       if (currentUser) {
-        markStoryAsViewed(currentUser.id);
+        markUserStoryViewed(currentUser.id, totalSegments);
       }
       setCurrentUserIndex(currentUserIndex + 1);
       setCurrentSegmentIndex(0);
     } else {
       if (currentUser) {
-        markStoryAsViewed(currentUser.id);
+        markUserStoryViewed(currentUser.id, totalSegments);
       }
       onClose();
     }
@@ -270,7 +280,7 @@ export default function StoryViewerAndroid({
 
   const goToNextUser = () => {
     if (currentUser) {
-      markStoryAsViewed(currentUser.id);
+      markUserStoryViewed(currentUser.id, totalSegments);
     }
     
     if (currentUserIndex < users.length - 1) {
@@ -289,49 +299,154 @@ export default function StoryViewerAndroid({
     }
   };
 
-  // Android-compatible gesture handling with double-tap support
+  // Enhanced Instagram-style gesture handling with precise zones
   const lastTap = useRef<number>(0);
+  const longPressTimer = useRef<NodeJS.Timeout | null>(null);
+  const isLongPressing = useRef(false);
+  
   const panResponder = PanResponder.create({
     onStartShouldSetPanResponder: () => true,
-    onMoveShouldSetPanResponder: () => true,
+    onMoveShouldSetPanResponder: (evt, gestureState) => {
+      // Allow movement for swipe gestures
+      return Math.abs(gestureState.dx) > 10 || Math.abs(gestureState.dy) > 10;
+    },
     
     onPanResponderGrant: (evt) => {
+      const x = evt.nativeEvent.locationX;
+      const y = evt.nativeEvent.locationY;
+      
+      // Check if tap is in restricted zones
+      if (showComments || showCommentTab || showGifPicker) {
+        return; // Don't handle gestures when overlays are open
+      }
+      
+      // Top edge zone (close story)
+      if (y < 100) {
+        console.log('🎯 Top edge tap - closing story');
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onClose();
+        return;
+      }
+      
+      // Bottom edge zone (comment/reaction area) - don't pause
+      if (y > height - 200) {
+        console.log('🎯 Bottom edge tap - interaction zone');
+        return;
+      }
+      
       pauseProgress();
+      
+      // Long press detection for pause
+      isLongPressing.current = false;
+      longPressTimer.current = setTimeout(() => {
+        isLongPressing.current = true;
+        console.log('🎯 Long press detected - story paused');
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        // Story already paused from pauseProgress() above
+      }, 200);
       
       // Handle double-tap for upvote with heart animation
       const now = Date.now();
       const DOUBLE_TAP_DELAY = 300;
       
       if (now - lastTap.current < DOUBLE_TAP_DELAY) {
+        // Clear long press timer on double tap
+        if (longPressTimer.current) {
+          clearTimeout(longPressTimer.current);
+        }
         // Double tap detected - trigger upvote with heart animation
-        const x = evt.nativeEvent.locationX;
-        const y = evt.nativeEvent.locationY;
         handleDoubleTap(x, y);
-        console.log('Double tap upvote activated at:', { x, y });
+        console.log('🎯 Double tap upvote activated at:', { x, y });
       }
       
       lastTap.current = now;
     },
     
     onPanResponderMove: (evt, gestureState) => {
-      translateX.setValue(gestureState.dx);
-      const progress = Math.abs(gestureState.dx) / width;
-      scale.setValue(1 - progress * 0.1);
+      // Clear long press timer if user starts moving
+      if (longPressTimer.current && (Math.abs(gestureState.dx) > 10 || Math.abs(gestureState.dy) > 10)) {
+        clearTimeout(longPressTimer.current);
+      }
+      
+      // Handle horizontal swipes for user switching
+      if (Math.abs(gestureState.dx) > Math.abs(gestureState.dy)) {
+        translateX.setValue(gestureState.dx);
+        const progress = Math.abs(gestureState.dx) / width;
+        scale.setValue(1 - progress * 0.1);
+      }
+      
+      // Handle vertical swipes
+      if (Math.abs(gestureState.dy) > Math.abs(gestureState.dx)) {
+        // Swipe up for profile
+        if (gestureState.dy < -50) {
+          console.log('🎯 Swipe up detected - opening profile');
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onUserPress?.(currentUser.id);
+        }
+        // Swipe down to close
+        else if (gestureState.dy > 50) {
+          console.log('🎯 Swipe down detected - closing story');
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          onClose();
+        }
+      }
     },
     
     onPanResponderRelease: (evt, gestureState) => {
-      const shouldSwipe = Math.abs(gestureState.vx) > 0.5 || Math.abs(gestureState.dx) > width * 0.3;
+      // Clear long press timer
+      if (longPressTimer.current) {
+        clearTimeout(longPressTimer.current);
+      }
       
-      if (shouldSwipe) {
+      const x = evt.nativeEvent.locationX;
+      const y = evt.nativeEvent.locationY;
+      
+      // If it was a long press, resume on release
+      if (isLongPressing.current) {
+        console.log('🎯 Long press released - resuming story');
+        resumeProgress();
+        isLongPressing.current = false;
+        return;
+      }
+      
+      // Handle horizontal swipes for user switching
+      const shouldSwipeHorizontal = Math.abs(gestureState.vx) > 0.5 || Math.abs(gestureState.dx) > width * 0.3;
+      
+      if (shouldSwipeHorizontal && Math.abs(gestureState.dx) > Math.abs(gestureState.dy)) {
         if (gestureState.dx > 0) {
           goToPreviousUser();
         } else {
           goToNextUser();
         }
+      } 
+      // Handle single taps in specific zones (if not a swipe)
+      else if (Math.abs(gestureState.dx) < 20 && Math.abs(gestureState.dy) < 20) {
+        // Instagram-style tap zones
+        if (x < width / 3) {
+          // Left third - previous segment
+          console.log('🎯 Left zone tap - previous segment');
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          goToPrevious();
+        } else if (x > (width * 2) / 3) {
+          // Right third - next segment
+          console.log('🎯 Right zone tap - next segment');
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          goToNext();
+        } else {
+          // Center third - toggle play/pause
+          console.log('🎯 Center zone tap - toggle play/pause');
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+          if (isPaused) {
+            resumeProgress();
+          } else {
+            pauseProgress();
+          }
+        }
       } else {
         resumeProgress();
       }
       
+      // Reset animations
       Animated.parallel([
         Animated.spring(translateX, { toValue: 0, useNativeDriver: true }),
         Animated.spring(scale, { toValue: 1, useNativeDriver: true })
@@ -482,9 +597,6 @@ export default function StoryViewerAndroid({
 
   const handleMuteToggle = () => {
     setIsMuted(!isMuted);
-    if (videoRef.current) {
-      videoRef.current.setIsMutedAsync(!isMuted);
-    }
     console.log(`Story ${isMuted ? 'unmuted' : 'muted'}`);
   };
 
@@ -497,16 +609,20 @@ export default function StoryViewerAndroid({
           ref={videoRef}
           source={{ uri: currentSegment.mediaUri }}
           style={styles.media}
-          shouldPlay={!isPaused}
-          isLooping={false}
-          isMuted={isMuted}
+          paused={isPaused}
+          repeat={false}
+          muted={isMuted}
           resizeMode={ResizeMode.COVER}
-          useNativeControls={false}
+          controls={false}
           onError={(error) => {
             console.log('Video loading error:', error);
           }}
-          onLoad={(status) => {
-            console.log('Video loaded:', status);
+          onLoad={(data) => {
+            console.log('Video loaded:', data);
+          }}
+          onEnd={() => {
+            console.log('Video ended, moving to next');
+            goToNext();
           }}
         />
       );
@@ -657,33 +773,36 @@ export default function StoryViewerAndroid({
           onPress={() => onUserPress?.(currentUser.id)}
           style={styles.userInfo}
         >
-          <Image
-            source={{ uri: profile?.avatar || 'https://images.immediate.co.uk/production/volatile/sites/3/2021/10/Squid-Game-smile-61e4ab0.jpg' }}
+          <FastImage
+            source={{ 
+              uri: currentUser.avatar,
+              priority: FastImage.priority.high,
+              cache: FastImage.cacheControl.immutable
+            }}
             style={styles.currentUserAvatar}
-            contentFit="cover"
-            placeholder="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face"
+            resizeMode={FastImage.resizeMode.cover}
           />
           <Text style={styles.username}>{currentUser.username}</Text>
           <Text style={styles.timeAgo}>2h ago</Text>
         </TouchableOpacity>
 
         <View style={styles.headerControls}>
-          {/* Mute/Unmute Button */}
+          {/* Mute/Unmute Button - Clean style without dark container */}
           {currentSegment?.mediaType === 'video' && (
-            <TouchableOpacity onPress={handleMuteToggle} style={styles.controlButton}>
-              {isMuted ? <VolumeX size={20} color="white" /> : <Volume2 size={20} color="white" />}
+            <TouchableOpacity onPress={handleMuteToggle} style={styles.cleanControlButton}>
+              {isMuted ? <VolumeX size={22} color="white" /> : <Volume2 size={22} color="white" />}
             </TouchableOpacity>
           )}
           
-          {/* Pause/Play Button */}
-          <TouchableOpacity onPress={handlePlayPause} style={styles.controlButton}>
-            {isPaused ? <Play size={20} color="white" /> : <Pause size={20} color="white" />}
+          {/* Pause/Play Button - Clean style without dark container */}
+          <TouchableOpacity onPress={handlePlayPause} style={styles.cleanControlButton}>
+            {isPaused ? <Play size={22} color="white" /> : <Pause size={22} color="white" />}
           </TouchableOpacity>
           
           {/* Close Button */}
           <TouchableOpacity onPress={() => {
             if (currentUser) {
-              markStoryAsViewed(currentUser.id);
+              markUserStoryViewed(currentUser.id, totalSegments);
             }
             onClose();
           }} style={styles.closeButton}>
@@ -724,14 +843,14 @@ export default function StoryViewerAndroid({
         enabled={true}
       >
         <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
-          {/* Quick Reactions Row - Swipeable */}
+          {/* Quick Reactions Row - Reduced height */}
           <View style={styles.reactionsContainer}>
             <ScrollView 
               horizontal 
               showsHorizontalScrollIndicator={false}
               contentContainerStyle={styles.reactionsScrollContent}
             >
-              {EMOJI_REACTIONS.map((emoji, index) => (
+              {EMOJI_REACTIONS.slice(0, 8).map((emoji, index) => (
                 <TouchableOpacity
                   key={index}
                   onPress={() => handleEmojiReaction(emoji)}
@@ -992,6 +1111,14 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  cleanControlButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+    // No background - clean transparent button
+  },
   closeButton: {
     width: 40,
     height: 40,
@@ -1064,8 +1191,9 @@ const styles = StyleSheet.create({
     borderTopColor: 'rgba(255, 255, 255, 0.1)',
   },
   reactionsContainer: {
-    paddingVertical: 10,
+    paddingVertical: 6, // Reduced from 10 to 6
     paddingHorizontal: 4,
+    maxHeight: 50, // Limit container height
   },
   reactionsScrollContent: {
     paddingHorizontal: 8,

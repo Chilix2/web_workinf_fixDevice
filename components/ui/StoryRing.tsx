@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import FastImage from 'react-native-fast-image';
@@ -6,6 +6,14 @@ import { getProfileImageStyle, getStoryRingStyle } from '../../utils/profileImag
 import { activeTheme } from '../../constants/themes';
 import { hasActiveStory, User } from '../../constants/mockData';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
+import { 
+  getUserStoryStatus, 
+  addStatusChangeListener, 
+  removeStatusChangeListener,
+  initializeStoryStatusManager,
+  updateUserStoryCount,
+  StoryStatus
+} from '../../utils/storyStatusManager';
 
 // Define types locally
 type StoryRingStatus = 'none' | 'unseen' | 'partial' | 'seen';
@@ -17,25 +25,23 @@ interface StoryRingProps {
   onPress?: () => void;
 }
 
-// Function to get story status based on actual story data
-const getStoryStatus = (userId: string): StoryRingStatus => {
+// Enhanced story status function using centralized manager
+const getStoryStatus = async (userId: string): Promise<StoryRingStatus> => {
   try {
+    await initializeStoryStatusManager();
+    
     // Check if user has active stories
     if (hasActiveStory(userId)) {
-      // Get story creators to check story status
+      // Get story creators to update story count
       const storyCreators = getAllStoryCreators();
       const userStories = storyCreators.find(creator => creator.id === userId);
       
       if (userStories && userStories.stories.length > 0) {
-        // Check if any stories are unseen
-        const hasUnseenStories = userStories.stories.some(story => !story.seen);
-        const hasSeenStories = userStories.stories.some(story => story.seen);
+        // Update story count in manager
+        await updateUserStoryCount(userId, userStories.stories.length);
         
-        if (hasUnseenStories) {
-          return hasSeenStories ? 'partial' : 'unseen';
-        } else {
-          return 'seen';
-        }
+        // Get status from centralized manager
+        return getUserStoryStatus(userId) as StoryRingStatus;
       }
     }
     return 'none';
@@ -51,9 +57,33 @@ const StoryRing: React.FC<StoryRingProps> = ({
   showUsername = false, 
   onPress 
 }) => {
-  const storyStatus = getStoryStatus(user.id);
+  const [storyStatus, setStoryStatus] = useState<StoryRingStatus>('none');
   const imageStyle = getProfileImageStyle(user, size);
   const ringStyle = getStoryRingStyle(user, size, storyStatus === 'unseen');
+
+  // Initialize and load story status
+  useEffect(() => {
+    const loadStoryStatus = async () => {
+      const status = await getStoryStatus(user.id);
+      setStoryStatus(status);
+    };
+    
+    loadStoryStatus();
+    
+    // Listen for status changes
+    const handleStatusChange = (userId: string, newStatus: StoryStatus) => {
+      if (userId === user.id) {
+        console.log('🔄 StoryRing: Status updated for', userId, ':', newStatus);
+        setStoryStatus(newStatus as StoryRingStatus);
+      }
+    };
+    
+    addStatusChangeListener(handleStatusChange);
+    
+    return () => {
+      removeStatusChangeListener(handleStatusChange);
+    };
+  }, [user.id]);
   
   const getRingColors = () => {
     switch (storyStatus) {

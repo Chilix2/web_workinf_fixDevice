@@ -4,10 +4,12 @@ import { EmojiReaction } from '../../types/story';
 
 const { width, height } = Dimensions.get('window');
 
-// Create multiple reaction bursts for full-screen effect (reduced for performance)
-const BURST_COUNT = 6; // Reduced from 15 to 6 for better performance
-const EMOJI_SIZES = [28, 36, 44]; // Reduced size variations
-const BURST_PATTERNS = ['explosion', 'fountain', 'spiral']; // Reduced to 3 most effective patterns
+// Optimized animation constants - prevent infinite loops
+const BURST_COUNT = 3; // Further reduced for performance
+const EMOJI_SIZES = [28, 36, 44];
+const BURST_PATTERNS = ['explosion', 'fountain', 'spiral'];
+const MAX_ANIMATION_DURATION = 2000; // Maximum 2 seconds per animation
+const ANIMATION_CLEANUP_DELAY = 2500; // Cleanup 500ms after max duration
 
 interface EmojiAnimationProps {
   reaction: EmojiReaction;
@@ -20,10 +22,26 @@ const EmojiAnimation: React.FC<EmojiAnimationProps> = ({ reaction, onComplete })
   const scale = useRef(new Animated.Value(0)).current;
   const opacity = useRef(new Animated.Value(0)).current;
   const rotation = useRef(new Animated.Value(0)).current;
+  const animationCompleted = useRef(false);
+  const cleanupTimer = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
+    console.log('🎭 EmojiAnimation: Starting animation for', reaction.emoji, reaction.id);
+    
     const pattern = BURST_PATTERNS[Math.floor(Math.random() * BURST_PATTERNS.length)];
     const isHeartEmoji = reaction.emoji === '❤️';
+    
+    // Prevent multiple completions
+    if (animationCompleted.current) return;
+
+    // Safety cleanup timer - force completion after max duration
+    cleanupTimer.current = setTimeout(() => {
+      if (!animationCompleted.current) {
+        console.log('🎭 EmojiAnimation: Force cleanup for', reaction.id);
+        animationCompleted.current = true;
+        onComplete(reaction.id);
+      }
+    }, ANIMATION_CLEANUP_DELAY);
     
     // Special iMessage-style animation for heart emoji
     if (isHeartEmoji) {
@@ -155,26 +173,40 @@ const EmojiAnimation: React.FC<EmojiAnimationProps> = ({ reaction, onComplete })
       startAnimation();
     }
     
-        // Fade out animation - reduced to 2 seconds max
-        const fadeDelay = isHeartEmoji ? 1500 : 1000;
-        setTimeout(() => {
-          Animated.parallel([
-            Animated.timing(opacity, {
-              toValue: 0,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-            Animated.timing(scale, {
-              toValue: 0.7,
-              duration: 500,
-              useNativeDriver: true,
-            }),
-          ]).start((finished) => {
-            if (finished) {
-              onComplete(reaction.id);
+        // Fade out animation - controlled duration
+    const fadeDelay = isHeartEmoji ? 1200 : 800; // Reduced delays
+    setTimeout(() => {
+      if (!animationCompleted.current) {
+        Animated.parallel([
+          Animated.timing(opacity, {
+            toValue: 0,
+            duration: 400, // Faster fade out
+            useNativeDriver: true,
+          }),
+          Animated.timing(scale, {
+            toValue: 0.7,
+            duration: 400,
+            useNativeDriver: true,
+          }),
+        ]).start((finished) => {
+          if (finished && !animationCompleted.current) {
+            animationCompleted.current = true;
+            if (cleanupTimer.current) {
+              clearTimeout(cleanupTimer.current);
             }
-          });
-        }, fadeDelay);
+            console.log('🎭 EmojiAnimation: Completed for', reaction.id);
+            onComplete(reaction.id);
+          }
+        });
+      }
+    }, fadeDelay);
+
+    // Cleanup function
+    return () => {
+      if (cleanupTimer.current) {
+        clearTimeout(cleanupTimer.current);
+      }
+    };
   }, [reaction.id, onComplete]);
 
   const dynamicSize = EMOJI_SIZES[Math.floor(Math.random() * EMOJI_SIZES.length)];

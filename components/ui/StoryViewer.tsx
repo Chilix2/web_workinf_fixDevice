@@ -23,13 +23,12 @@ import { X, Heart, Smile, ThumbsUp, Star, Siren as Fire, ArrowLeft, ArrowRight, 
 import { SaveIcon, UpvoteIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Image } from 'expo-image';
-// TODO: Replace expo-av with expo-video when migrating to SDK 54+
-import { Video, ResizeMode } from 'expo-av';
+import Video, { ResizeMode } from 'react-native-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { activeTheme } from '../../constants/themes';
-import { markStoryAsViewed } from '../../utils/storyStateManager';
+import { markStorySegmentViewed, markUserStoryViewed, initializeStoryStatusManager } from '../../utils/storyStatusManager';
 import { EmojiReaction } from '../../types/story';
 import EmojiAnimations from './EmojiAnimations';
 import ShareActionSheet from './ShareActionSheet';
@@ -177,10 +176,20 @@ export default function StoryViewerOld({
     width: `${(progressAnimation.value || 0) * 100}%`,
   }));
 
+  // Initialize story status manager
+  useEffect(() => {
+    initializeStoryStatusManager();
+  }, []);
+
   // Auto-play logic
   useEffect(() => {
     if (!isPaused && currentSegment) {
       startProgress();
+      
+      // Mark current segment as viewed when it starts playing
+      if (currentUser && currentSegment) {
+        markStorySegmentViewed(currentUser.id, currentSegment.id);
+      }
     }
     return () => {
       if (storyTimer.current) {
@@ -226,7 +235,7 @@ export default function StoryViewerOld({
     } else if (currentUserIndex < users.length - 1) {
       // Mark current user's story as viewed before moving to next user
       if (currentUser) {
-        markStoryAsViewed(currentUser.id);
+        markUserStoryViewed(currentUser.id, totalSegments);
       }
       // Next user's story
       setCurrentUserIndex(currentUserIndex + 1);
@@ -234,7 +243,7 @@ export default function StoryViewerOld({
     } else {
       // End of all stories - mark last user as viewed
       if (currentUser) {
-        markStoryAsViewed(currentUser.id);
+        markUserStoryViewed(currentUser.id, totalSegments);
       }
       onClose();
     }
@@ -295,7 +304,7 @@ export default function StoryViewerOld({
   const goToNextUser = () => {
     // Mark current user's story as viewed before moving to next
     if (currentUser) {
-      markStoryAsViewed(currentUser.id);
+      markUserStoryViewed(currentUser.id, totalSegments);
     }
     
     if (currentUserIndex < users.length - 1) {
@@ -533,11 +542,21 @@ export default function StoryViewerOld({
           ref={videoRef}
           source={{ uri: currentSegment.mediaUri }}
           style={styles.media}
-          shouldPlay={!isPaused}
-          isLooping={false}
-          isMuted={false}
+          paused={isPaused}
+          repeat={false}
+          muted={false}
           resizeMode={ResizeMode.COVER}
-          useNativeControls={false}
+          controls={false}
+          onError={(error) => {
+            console.log('Video loading error:', error);
+          }}
+          onLoad={(data) => {
+            console.log('Video loaded:', data);
+          }}
+          onEnd={() => {
+            console.log('Video ended, moving to next');
+            goToNext();
+          }}
         />
       );
     }
@@ -654,7 +673,7 @@ export default function StoryViewerOld({
         <TouchableOpacity onPress={() => {
           // Mark current story as viewed when manually closing
           if (currentUser) {
-            markStoryAsViewed(currentUser.id);
+            markUserStoryViewed(currentUser.id, totalSegments);
           }
           onClose();
         }} style={styles.closeButton}>

@@ -13,9 +13,10 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Keyboard
+  Keyboard,
+  Image
 } from 'react-native';
-import { X, Send, FileImage, Play, Pause, Volume2, VolumeX, Heart } from 'lucide-react-native';
+import { X, Send, FileImage, Play, Pause, Volume2, VolumeX, Heart, MessageCircle } from 'lucide-react-native';
 import { SaveIcon, UpvoteIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
 import FastImage from 'react-native-fast-image';

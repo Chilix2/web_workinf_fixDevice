@@ -124,7 +124,7 @@ const getFixedUserProfiles = (): StoryCreator[] => {
         {
           id: 'story_emma_1',
           type: 'video',
-          uri: 'https://videos.pexels.com/video-files/3571264/3571264-uhd_2560_1440_30fps.mp4',
+          uri: 'https://www.flexclip.com/template/0c66bf9d-rhythm-fashion-wear/?ratio=0.56338',
           durationMs: 15000,
           seen: false,
           createdAt: new Date(Date.now() - 1 * 60 * 60 * 1000).toISOString(),
@@ -155,7 +155,7 @@ const getFixedUserProfiles = (): StoryCreator[] => {
         {
           id: 'story_maven_1',
           type: 'video',
-          uri: 'https://videos.pexels.com/video-files/4890259/4890259-uhd_2560_1440_25fps.mp4',
+          uri: 'https://www.flexclip.com/template/9126e02c-instagram-story-fashion-promo/?ratio=0.56338',
           durationMs: 15000,
           seen: false,
           createdAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString(),

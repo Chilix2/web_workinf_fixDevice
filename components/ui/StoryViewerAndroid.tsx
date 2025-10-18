@@ -30,6 +30,7 @@ import ShareActionSheet from './ShareActionSheet';
 import StoryCommentBottomSheet from './StoryCommentBottomSheet';
 import GifPicker from './GifPicker';
 import { getProfileImageStyle } from '../../utils/profileImageUtils';
+import { useUser } from '../../hooks/useUser';
 
 const { width, height } = Dimensions.get('window');
 const STORY_DURATION_IMAGE = 5000; // 5 seconds for images
@@ -85,6 +86,8 @@ export default function StoryViewerAndroid({
   onClose,
   onUserPress,
 }: StoryViewerAndroidProps) {
+  const { profile } = useUser();
+  
   console.log('🎬 StoryViewerAndroid: Component initialized with:', {
     userCount: users.length,
     initialUserIndex,
@@ -144,18 +147,30 @@ export default function StoryViewerAndroid({
     };
   }, [currentUserIndex, currentSegmentIndex, isPaused]);
 
-  // Keyboard handling
+  // Enhanced keyboard handling for all devices
   useEffect(() => {
     const keyboardDidShowListener = Keyboard.addListener('keyboardDidShow', (e) => {
+      console.log('Keyboard shown, height:', e.endCoordinates.height);
       setKeyboardHeight(e.endCoordinates.height);
     });
     const keyboardDidHideListener = Keyboard.addListener('keyboardDidHide', () => {
+      console.log('Keyboard hidden');
+      setKeyboardHeight(0);
+    });
+    const keyboardWillShowListener = Keyboard.addListener('keyboardWillShow', (e) => {
+      console.log('Keyboard will show, height:', e.endCoordinates.height);
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const keyboardWillHideListener = Keyboard.addListener('keyboardWillHide', () => {
+      console.log('Keyboard will hide');
       setKeyboardHeight(0);
     });
 
     return () => {
       keyboardDidShowListener?.remove();
       keyboardDidHideListener?.remove();
+      keyboardWillShowListener?.remove();
+      keyboardWillHideListener?.remove();
     };
   }, []);
 
@@ -244,13 +259,26 @@ export default function StoryViewerAndroid({
     }
   };
 
-  // Android-compatible gesture handling
+  // Android-compatible gesture handling with double-tap support
+  const lastTap = useRef<number>(0);
   const panResponder = PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
     
     onPanResponderGrant: (evt) => {
       pauseProgress();
+      
+      // Handle double-tap for upvote
+      const now = Date.now();
+      const DOUBLE_TAP_DELAY = 300;
+      
+      if (now - lastTap.current < DOUBLE_TAP_DELAY) {
+        // Double tap detected - trigger upvote
+        handleLike();
+        console.log('Double tap upvote activated');
+      }
+      
+      lastTap.current = now;
     },
     
     onPanResponderMove: (evt, gestureState) => {
@@ -431,6 +459,9 @@ export default function StoryViewerAndroid({
         onError={(error) => {
           console.log('Image loading error:', error);
         }}
+        onLoad={() => {
+          console.log('Image loaded successfully');
+        }}
         cachePolicy="memory-disk"
       />
     );
@@ -545,8 +576,8 @@ export default function StoryViewerAndroid({
           style={styles.userInfo}
         >
           <Image
-            source={{ uri: currentUser.avatar }}
-            style={[styles.userAvatar, getProfileImageStyle(currentUser, 32)]}
+            source={{ uri: profile?.avatar || 'https://images.immediate.co.uk/production/volatile/sites/3/2021/10/Squid-Game-smile-61e4ab0.jpg' }}
+            style={styles.currentUserAvatar}
             contentFit="cover"
             placeholder="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=100&h=100&fit=crop&crop=face"
           />
@@ -601,11 +632,14 @@ export default function StoryViewerAndroid({
         </View>
       )}
 
-      {/* Bottom Input Section with Keyboard Handling */}
+      {/* Bottom Input Section with Enhanced Keyboard Handling */}
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 60 : 0}
-        style={[styles.keyboardAvoidingView, { marginBottom: keyboardHeight > 0 ? keyboardHeight - insets.bottom : 0 }]}
+        keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top + 60 : insets.bottom}
+        style={[styles.keyboardAvoidingView, { 
+          marginBottom: keyboardHeight > 0 ? Math.max(0, keyboardHeight - insets.bottom) : 0 
+        }]}
+        enabled={true}
       >
         <View style={[styles.bottomInputSection, { paddingBottom: insets.bottom + 10 }]}>
           {/* Quick Reactions Row - Swipeable */}
@@ -629,12 +663,12 @@ export default function StoryViewerAndroid({
 
           {/* Input Container with Purple Background */}
           <View style={[styles.inputContainer, { minHeight: inputHeight + 16 }]}>
-            {/* GIF Icon */}
+            {/* GIF Icon Container */}
             <TouchableOpacity
               onPress={() => setShowGifPicker(true)}
-              style={styles.inputIconButton}
+              style={styles.gifIconContainer}
             >
-              <FileImage size={20} color="#FFFFFF80" />
+              <Text style={styles.gifIconText}>GIF</Text>
             </TouchableOpacity>
 
             {/* Expandable Text Input */}
@@ -847,6 +881,12 @@ const styles = StyleSheet.create({
     borderColor: 'white',
     backgroundColor: 'rgba(255, 255, 255, 0.1)',
   },
+  currentUserAvatar: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    marginRight: 12,
+  },
   username: {
     fontSize: 16,
     fontWeight: '600',
@@ -973,6 +1013,22 @@ const styles = StyleSheet.create({
     padding: 8,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  gifIconContainer: {
+    width: 40,
+    height: 40,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: '#FFFFFF',
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 8,
+  },
+  gifIconText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '600',
   },
   textInput: {
     flex: 1,

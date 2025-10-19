@@ -1,0 +1,354 @@
+CODE SNIPPETS REFERENCE - STORY BAR FIXES
+==========================================
+
+TOUCH ZONE CALCULATIONS (StoryViewerAndroid.tsx):
+--------------------------------------------------
+// OLD: Fixed values causing issues
+if (y < 100) onClose();
+if (y > height - 200) return;
+
+// NEW: Dynamic with safe area insets
+const HEADER_ZONE = insets.top + 80;
+const INPUT_ZONE_HEIGHT = 180;
+const BOTTOM_ZONE = height - INPUT_ZONE_HEIGHT;
+if (y < HEADER_ZONE || y > BOTTOM_ZONE) return;
+
+// Horizontal zones (Instagram standard)
+const LEFT_ZONE_BOUNDARY = width * 0.35;   // 35% left
+const RIGHT_ZONE_BOUNDARY = width * 0.65;  // 35% right, 30% center
+
+GESTURE BLOCKING SYSTEM (StoryViewerAndroid.tsx):
+-------------------------------------------------
+// Triple-layer blocking implementation
+onStartShouldSetPanResponder: () => !isTyping && !showGifPicker,
+onMoveShouldSetPanResponder: (evt, gestureState) => {
+  if (isTyping || showGifPicker) return false;
+  return Math.abs(gestureState.dx) > 10 || Math.abs(gestureState.dy) > 10;
+},
+
+// Pointer events management
+pointerEvents={isTyping || showGifPicker ? 'none' : 'auto'}
+
+// Block all gestures when keyboard active
+if (isTyping || showGifPicker || keyboardHeight > 0) {
+  return;
+}
+
+TOUCH TARGET STANDARDS (StoryViewerAndroid.tsx):
+-------------------------------------------------
+// Control buttons (44x44px standard)
+cleanControlButton: {
+  width: 44,
+  height: 44,
+  borderRadius: 22,
+  hitSlop: { top: 10, bottom: 10, left: 10, right: 10 }
+},
+
+// Action buttons (40x40px with hitSlop)
+actionButton: {
+  width: 40,
+  height: 40,
+  hitSlop: { top: 8, bottom: 8, left: 8, right: 8 }
+},
+
+// Reaction emojis (40x40px)
+reactionButton: {
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  hitSlop: { top: 4, bottom: 4, left: 4, right: 4 }
+}
+
+SUCCESS FEEDBACK ANIMATIONS (StoryViewerAndroid.tsx):
+----------------------------------------------------
+// GIF send animation sequence
+const handleGifSelect = (gifUrl: string) => {
+  setSelectedGifPreview(gifUrl);
+  setShowGifPreview(true);
+  
+  gifPreviewScaleAnim.setValue(1);
+  gifPreviewOpacityAnim.setValue(1);
+  
+  Animated.sequence([
+    Animated.delay(500),
+    Animated.parallel([
+      Animated.timing(gifPreviewScaleAnim, {
+        toValue: 0.2,
+        duration: 400,
+        useNativeDriver: true,
+      }),
+      Animated.timing(gifPreviewOpacityAnim, {
+        toValue: 0,
+        duration: 400,
+        useNativeDriver: true,
+      })
+    ])
+  ]).start(() => {
+    setShowGifPreview(false);
+    showSuccessMessage('GIF Sent!');
+  });
+};
+
+// Success message function
+const showSuccessMessage = (message: string) => {
+  setFeedbackMessage(message);
+  setShowSuccessFeedback(true);
+  
+  feedbackOpacityAnim.setValue(0);
+  feedbackScaleAnim.setValue(0.8);
+  
+  Animated.parallel([
+    Animated.timing(feedbackOpacityAnim, { toValue: 1, duration: 200, useNativeDriver: true }),
+    Animated.spring(feedbackScaleAnim, { toValue: 1, friction: 6, tension: 100, useNativeDriver: true })
+  ]).start();
+  
+  setTimeout(() => {
+    Animated.parallel([
+      Animated.timing(feedbackOpacityAnim, { toValue: 0, duration: 200, useNativeDriver: true }),
+      Animated.timing(feedbackScaleAnim, { toValue: 0.8, duration: 200, useNativeDriver: true })
+    ]).start(() => setShowSuccessFeedback(false));
+  }, 2000);
+};
+
+STORY RING STATES (StoryRing.tsx):
+----------------------------------
+// Instagram gradient colors
+const getRingColors = () => {
+  switch (storyStatus) {
+    case 'unseen':
+      return ['#F58529', '#DD2A7B', '#8134AF'] as const;
+    case 'partial':
+      return ['#F58529', '#DD2A7B', '#8134AF'] as const;
+    case 'seen':
+      return ['#8E8E8E', '#8E8E8E'] as const;
+    default:
+      return ['transparent', 'transparent'] as const;
+  }
+};
+
+// Real-time status updates
+useEffect(() => {
+  const handleStatusChange = (userId: string, newStatus: StoryStatus) => {
+    if (userId === user.id) {
+      setStoryStatus(newStatus as StoryRingStatus);
+    }
+  };
+  addStatusChangeListener(handleStatusChange);
+  return () => removeStatusChangeListener(handleStatusChange);
+}, [user.id]);
+
+MEDIA LOADING OPTIMIZATION:
+---------------------------
+// Replace expo-image with FastImage
+import FastImage from 'react-native-fast-image';
+
+// Image loading with cache control
+<FastImage
+  source={{ 
+    uri: currentSegment.mediaUri,
+    priority: FastImage.priority.high,
+    cache: FastImage.cacheControl.immutable
+  }}
+  style={styles.media}
+  resizeMode={FastImage.resizeMode.cover}
+/>
+
+// Video with explicit type and error handling
+<Video
+  source={{ 
+    uri: currentSegment.mediaUri,
+    type: 'mp4' // Fix error 2204
+  }}
+  style={styles.media}
+  paused={isPaused}
+  muted={isMuted}
+  onError={(error) => {
+    console.log('Video error:', error);
+    setTimeout(() => goToNext(), 1000);
+  }}
+/>
+
+KEYBOARD HANDLING (StoryViewerAndroid.tsx):
+-------------------------------------------
+// Pressable overlay for tap-to-dismiss
+{isTyping && (
+  <Pressable
+    style={[StyleSheet.absoluteFill, { zIndex: 999 }]}
+    onPress={() => {
+      Keyboard.dismiss();
+      setIsTyping(false);
+    }}
+  />
+)}
+
+// KeyboardAvoidingView with platform-specific offsets
+<KeyboardAvoidingView
+  behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+  keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 25}
+  style={styles.keyboardAvoidingView}
+  enabled={true}
+>
+
+// Input focus/blur handlers
+onFocus={() => setIsTyping(true)}
+onBlur={() => setIsTyping(false)}
+
+GESTURE PRIORITY SYSTEM (StoryViewerAndroid.tsx):
+-------------------------------------------------
+// Double tap cancels long press
+if (now - lastTap.current < DOUBLE_TAP_DELAY) {
+  if (longPressTimer.current) {
+    clearTimeout(longPressTimer.current);
+  }
+  handleDoubleTap(x, y);
+  return;
+}
+
+// Long press timer management
+longPressTimer.current = setTimeout(() => {
+  isLongPressing.current = true;
+  pauseProgress();
+}, 500);
+
+// Movement cancels long press
+if (longPressTimer.current && (Math.abs(gestureState.dx) > 10 || Math.abs(gestureState.dy) > 10)) {
+  clearTimeout(longPressTimer.current);
+}
+
+VISUAL FEEDBACK IMPROVEMENTS:
+-----------------------------
+// Active opacity on all touchables
+activeOpacity={0.7}
+
+// Avatar border styling
+currentUserAvatar: {
+  width: 34,
+  height: 34,
+  borderRadius: 17,
+  borderWidth: 1.5,
+  borderColor: 'rgba(255, 255, 255, 0.3)',
+}
+
+// GIF button styling
+gifIconContainer: {
+  width: 36,
+  height: 36,
+  borderRadius: 6,
+  borderWidth: 1.5,
+  borderColor: '#FFFFFF',
+}
+
+// Clean control buttons (no background)
+cleanControlButton: {
+  width: 44,
+  height: 44,
+  borderRadius: 22,
+  // No background - clean transparent button
+}
+
+HAPTIC FEEDBACK IMPLEMENTATION:
+------------------------------
+// Light haptic for navigation
+Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+// Medium haptic for like/pause
+Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+
+// Double tap haptic
+const handleDoubleTap = (x: number, y: number) => {
+  Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+  // ... heart animation
+};
+
+ANIMATION STATE MANAGEMENT:
+---------------------------
+// Success feedback state
+const [showSuccessFeedback, setShowSuccessFeedback] = useState(false);
+const [feedbackMessage, setFeedbackMessage] = useState('');
+const [showGifPreview, setShowGifPreview] = useState(false);
+const [selectedGifPreview, setSelectedGifPreview] = useState('');
+
+// Animation refs
+const feedbackOpacityAnim = useRef(new Animated.Value(0)).current;
+const feedbackScaleAnim = useRef(new Animated.Value(0.8)).current;
+const gifPreviewScaleAnim = useRef(new Animated.Value(1)).current;
+const gifPreviewOpacityAnim = useRef(new Animated.Value(1)).current;
+
+REACTION FEEDBACK INTEGRATION:
+------------------------------
+// Emoji reaction with success feedback
+const handleEmojiReaction = (emoji: string) => {
+  // ... existing reaction logic
+  setReactionBursts(prev => [...prev, newReaction]);
+  setShowReactions(false);
+  
+  // Show success feedback
+  showSuccessMessage(`${emoji} Sent!`);
+};
+
+// Share action with success feedback
+const handleShare = () => {
+  setShowShareModal(true);
+  setTimeout(() => {
+    showSuccessMessage('Shared!');
+  }, 1000);
+};
+
+// Comment send with success feedback
+onPress={() => {
+  if (commentText.trim()) {
+    showSuccessMessage('Sent!');
+    setCommentText('');
+    setIsTyping(false);
+    Keyboard.dismiss();
+  }
+}}
+
+DEPENDENCY VERIFICATION:
+-----------------------
+// Check installed packages
+npm ls react-native-fast-image react-native-video expo-av expo-image
+
+// Expected output:
+// ├── react-native-fast-image@8.6.3
+// ├── react-native-video@6.17.0
+// ├── expo-av@16.0.7
+// └── expo-image@2.4.1
+
+TESTING COMMANDS:
+----------------
+// TypeScript compilation check
+npx tsc --noEmit --skipLibCheck components/ui/StoryViewerAndroid.tsx
+
+// Expo startup test
+npm run start -- --clear
+
+// Dependency verification
+npx expo doctor
+
+STYLE UPDATES FOR TOUCH TARGETS:
+-------------------------------
+// All buttons now meet 44x44px standard
+closeButton: {
+  width: 44,
+  height: 44,
+  borderRadius: 22,
+  alignItems: 'center',
+  justifyContent: 'center',
+}
+
+// Enhanced spacing
+actionButton: {
+  width: 40,
+  height: 40,
+  marginLeft: 6, // Increased from 4
+}
+
+// Reaction button improvements
+reactionButton: {
+  width: 40,
+  height: 40,
+  borderRadius: 20,
+  marginHorizontal: 4, // Increased from 3
+  backgroundColor: 'rgba(255, 255, 255, 0.08)',
+}

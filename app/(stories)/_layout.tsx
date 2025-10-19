@@ -1,8 +1,6 @@
 import { Stack } from 'expo-router';
 
 export default function StoriesLayout() {
-  console.log('🔥 STORIES LAYOUT LOADED!');
-  
   return (
     <Stack
       screenOptions={{

@@ -3,12 +3,11 @@
     "name": "bolt-expo-nativewind",
     "slug": "bolt-expo-nativewind",
     "version": "1.0.0",
-    "sdkVersion": "53.0.0",
+    "sdkVersion": "51.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "designersdesign",
     "userInterfaceStyle": "automatic",
-    "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bolt.expo.starter"
@@ -24,13 +23,7 @@
     "jsEngine": "hermes",
     "plugins": [
       "expo-font",
-      "expo-web-browser",
-      "expo-router",
-      "expo-video"
-    ],
-    "image": {
-      "cache": true,
-      "transition": true
-    }
+      "expo-router"
+    ]
   }
 }

@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, TouchableOpacity, Text, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import FastImage from 'react-native-fast-image';
+// import FastImage from 'react-native-fast-image';
+import CrossPlatformImage from './CrossPlatformImage';
 import { getProfileImageStyle, getStoryRingStyle } from '../../utils/profileImageUtils';
 import { activeTheme } from '../../constants/themes';
 import { hasActiveStory, User } from '../../constants/mockData';
@@ -136,12 +137,8 @@ const StoryRing: React.FC<StoryRingProps> = ({
                 borderRadius: imageStyle.borderRadius 
               }
             ]}>
-              <FastImage
-                source={{ 
-                  uri: user.avatar,
-                  priority: FastImage.priority.high,
-                  cache: FastImage.cacheControl.immutable
-                }}
+              <CrossPlatformImage
+                source={{ uri: user.avatar }}
                 style={[
                   styles.avatar,
                   { 
@@ -150,7 +147,8 @@ const StoryRing: React.FC<StoryRingProps> = ({
                     borderRadius: imageStyle.borderRadius 
                   }
                 ]}
-                resizeMode={FastImage.resizeMode.cover}
+                resizeMode="cover"
+                priority="high"
               />
             </View>
           </View>
@@ -164,12 +162,8 @@ const StoryRing: React.FC<StoryRingProps> = ({
             borderRadius: imageStyle.borderRadius 
           }
         ]}>
-          <FastImage
-            source={{ 
-              uri: user.avatar,
-              priority: FastImage.priority.normal,
-              cache: FastImage.cacheControl.immutable
-            }}
+          <CrossPlatformImage
+            source={{ uri: user.avatar }}
             style={[
               styles.avatar,
               { 
@@ -178,7 +172,8 @@ const StoryRing: React.FC<StoryRingProps> = ({
                 borderRadius: imageStyle.borderRadius 
               }
             ]}
-            resizeMode={FastImage.resizeMode.cover}
+            resizeMode="cover"
+            priority="normal"
           />
         </View>
       )}

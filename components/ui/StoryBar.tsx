@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
-import { View, Text, FlatList, StyleSheet, Dimensions, TouchableOpacity, Pressable } from 'react-native';
+import { View, Text, FlatList, StyleSheet, Dimensions, TouchableOpacity, Pressable, Platform } from 'react-native';
 import Reanimated, { useAnimatedStyle, interpolate, Extrapolation, SharedValue } from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
@@ -169,7 +169,10 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
     // Handle avatar press
     const handleAvatarPress = () => {
       console.log('🎯 Avatar tap detected');
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      // Only use haptics on native platforms
+      if (Platform.OS !== 'web') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
       if (isCurrentUser && !hasStories) {
         setShowStoryCreator(true);
       } else {
@@ -180,7 +183,10 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
     // Handle username press
     const handleUsernamePress = () => {
       console.log('🎯 Username tap detected for:', creator.username);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      // Only use haptics on native platforms
+      if (Platform.OS !== 'web') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      }
       onUserPress(creator.id || creator.username);
     };
 
@@ -193,26 +199,16 @@ const StoryBar: React.FC<StoryBarProps> = ({ onPressStory, onUserPress, onStoryL
       >
         <View style={styles.storyItemContent}>
           {/* Avatar area - opens story viewer */}
-          <TouchableOpacity 
-            style={styles.avatarTouchArea}
+          <UserAvatar
+            user={user}
+            size={STORY_AVATAR_SIZE}
+            showUsername={false}
+            showStoryRing={true}
+            storyStatus={storyStatus}
+            showAddButton={isCurrentUser && !hasStories}
             onPress={handleAvatarPress}
-            activeOpacity={0.7}
-            accessible={true}
-            accessibilityRole="button"
-            accessibilityLabel={isCurrentUser ? 'Your story' : `View ${user.name || user.username}'s story`}
-            accessibilityHint="Tap to open story"
-          >
-            <UserAvatar
-              user={user}
-              size={STORY_AVATAR_SIZE}
-              showUsername={false}
-              showStoryRing={true}
-              storyStatus={storyStatus}
-              showAddButton={isCurrentUser && !hasStories}
-              onPress={undefined}
-              onAddStory={undefined}
-            />
-          </TouchableOpacity>
+            onAddStory={isCurrentUser && !hasStories ? () => setShowStoryCreator(true) : undefined}
+          />
           
           {/* Username area - opens user profile */}
           <TouchableOpacity 

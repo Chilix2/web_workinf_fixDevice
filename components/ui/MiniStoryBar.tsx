@@ -1,5 +1,5 @@
 import React from 'react';
-import { ScrollView, View, StyleSheet, Dimensions } from 'react-native';
+import { ScrollView, View, StyleSheet, Dimensions, Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Haptics from 'expo-haptics';
 import { getAllStoryCreators } from '../../constants/mockStoryData';
@@ -118,7 +118,9 @@ const MiniStoryBar: React.FC<MiniStoryBarProps> = ({
     });
     
     // Add haptic feedback
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
     
     if (creator.username === 'current_user' || creator.isCurrentUser) {
       // Handle "Your Story" tap

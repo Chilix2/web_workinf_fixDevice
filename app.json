@@ -24,6 +24,14 @@
     "plugins": [
       "expo-font",
       "expo-router"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "origin": false
+      },
+      "eas": {
+        "projectId": "15902430-816d-4702-ab0b-27e325a49e75"
+      }
+    }
   }
 }

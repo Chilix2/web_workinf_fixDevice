@@ -531,7 +531,9 @@ export default function HomePage() {
       console.log('❤️ Double tap to like post:', currentPost.id);
       
       // Trigger haptic feedback
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      if (Platform.OS !== 'web') {
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      }
       
       // TODO: Implement heart animation at tap location
       // TODO: Call like API

@@ -19,7 +19,8 @@ import {
 import { X, Send, FileImage, Play, Pause, Volume2, VolumeX, Heart, MessageCircle } from 'lucide-react-native';
 import { SaveIcon, UpvoteIcon } from './ActionIcons';
 import { LinearGradient } from 'expo-linear-gradient';
-import FastImage from 'react-native-fast-image';
+// import CrossPlatformImage from 'react-native-fast-image';
+import CrossPlatformImage from './CrossPlatformImage';
 import Video, { ResizeMode } from 'react-native-video';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GestureDetector, Gesture } from 'react-native-gesture-handler';
@@ -323,7 +324,9 @@ export default function StoryViewerAndroid({
       // Top edge zone (close story)
       if (y < 100) {
         console.log('🎯 Top edge tap - closing story');
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        if (Platform.OS !== 'web') {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
         onClose();
         return;
       }
@@ -341,7 +344,9 @@ export default function StoryViewerAndroid({
       longPressTimer.current = setTimeout(() => {
         isLongPressing.current = true;
         console.log('🎯 Long press detected - story paused');
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        if (Platform.OS !== 'web') {
+          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+        }
         // Story already paused from pauseProgress() above
       }, 200);
       
@@ -380,13 +385,17 @@ export default function StoryViewerAndroid({
         // Swipe up for profile
         if (gestureState.dy < -50) {
           console.log('🎯 Swipe up detected - opening profile');
+          if (Platform.OS !== 'web') {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
           onUserPress?.(currentUser.id);
         }
         // Swipe down to close
         else if (gestureState.dy > 50) {
           console.log('🎯 Swipe down detected - closing story');
+          if (Platform.OS !== 'web') {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
           onClose();
         }
       }
@@ -425,17 +434,23 @@ export default function StoryViewerAndroid({
         if (x < width / 3) {
           // Left third - previous segment
           console.log('🎯 Left zone tap - previous segment');
+          if (Platform.OS !== 'web') {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
           goToPrevious();
         } else if (x > (width * 2) / 3) {
           // Right third - next segment
           console.log('🎯 Right zone tap - next segment');
+          if (Platform.OS !== 'web') {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
           goToNext();
         } else {
           // Center third - toggle play/pause
           console.log('🎯 Center zone tap - toggle play/pause');
+          if (Platform.OS !== 'web') {
           Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        }
           if (isPaused) {
             resumeProgress();
           } else {
@@ -474,7 +489,9 @@ export default function StoryViewerAndroid({
 
   const handleDoubleTap = (x: number, y: number) => {
     // Trigger haptic feedback
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    if (Platform.OS !== 'web') {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    }
     
     // Show heart animation at tap position
     setHeartPosition({ x, y });
@@ -629,14 +646,11 @@ export default function StoryViewerAndroid({
     }
 
     return (
-      <FastImage
-        source={{ 
-          uri: currentSegment.mediaUri,
-          priority: FastImage.priority.high,
-          cache: FastImage.cacheControl.immutable
-        }}
+      <CrossPlatformImage
+        source={{ uri: currentSegment.mediaUri }}
         style={styles.media}
-        resizeMode={FastImage.resizeMode.cover}
+        resizeMode="cover"
+        priority="high"
         onError={(error) => {
           console.log('Image loading error:', error);
         }}
@@ -773,14 +787,11 @@ export default function StoryViewerAndroid({
           onPress={() => onUserPress?.(currentUser.id)}
           style={styles.userInfo}
         >
-          <FastImage
-            source={{ 
-              uri: currentUser.avatar,
-              priority: FastImage.priority.high,
-              cache: FastImage.cacheControl.immutable
-            }}
+          <CrossPlatformImage
+            source={{ uri: currentUser.avatar }}
             style={styles.currentUserAvatar}
-            resizeMode={FastImage.resizeMode.cover}
+            resizeMode="cover"
+            priority="high"
           />
           <Text style={styles.username}>{currentUser.username}</Text>
           <Text style={styles.timeAgo}>2h ago</Text>

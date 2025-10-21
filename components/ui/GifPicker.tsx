@@ -10,7 +10,8 @@ import {
   Modal,
   SafeAreaView,
 } from 'react-native';
-import FastImage from 'react-native-fast-image';
+// import CrossPlatformImage from 'react-native-fast-image';
+import CrossPlatformImage from './CrossPlatformImage';
 import { X, Search, Image as ImageIcon } from 'lucide-react-native';
 
 const { height: SCREEN_HEIGHT, width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -143,14 +144,11 @@ export default function GifPicker({ isVisible, onClose, onGifSelect }: GifPicker
                     ]}
                     onPress={() => handleGifSelect(gif)}
                   >
-            <FastImage
-              source={{ 
-                uri: gif.preview,
-                priority: FastImage.priority.normal,
-                cache: FastImage.cacheControl.immutable
-              }}
+            <CrossPlatformImage
+              source={{ uri: gif.preview }}
               style={styles.gifImage}
-              resizeMode={FastImage.resizeMode.cover}
+              resizeMode="cover"
+              priority="normal"
               onError={(error) => {
                 console.log('GIF loading error:', error);
               }}
